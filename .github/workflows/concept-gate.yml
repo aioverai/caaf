@@ -15,6 +15,7 @@ jobs:
         with:
           fetch-depth: 0
       - uses: dtolnay/rust-toolchain@stable
+      - name: Validate the CaaF model
+        run: cargo run --locked -- check examples/caaf-self.json
       - name: Route changed paths through concept contracts
         run: cargo run --locked -- gate examples/caaf-self.json --base "origin/${{ github.event.pull_request.base.ref }}"
-
