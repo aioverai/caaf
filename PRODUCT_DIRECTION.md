@@ -4,7 +4,7 @@
 
 CaaF is a language-neutral way to describe and explore how a domain works. A CaaF model makes a system's concepts, state, observable behavior, functions, and connections explicit. The small CaaF engine can validate that model and, over time, execute its declared behavior consistently across programming languages and tools.
 
-The product is about understanding and composing behavior from concepts. Git integration is one possible adapter that can use a model; it is not the product's purpose. Using CaaF to develop CaaF is private dogfooding and should not shape the public product promise.
+The product is about making composed actions understandable across agents, tools, and people. A model should reveal what an agent is proposing, what state and data it touches, and where a person must review or authorize an effect. Git integration is one possible adapter that can use a model; it is not the product's purpose. Using CaaF to develop CaaF is private dogfooding and should not shape the public product promise.
 
 ## Research lineage and current distinction
 
@@ -12,15 +12,15 @@ CaaF is informed by the concept-design and synchronization work of Daniel Jackso
 
 ## Example
 
-A commerce model could describe:
+An agent-assisted workspace task could describe:
 
-- `Order` with state such as `draft`, `awaiting_payment`, and `confirmed`;
-- actions such as `submit` and `confirm`;
-- a `Payment` concept with an action such as `authorize`;
-- a synchronization: `when Order.submit` then `Payment.authorize`;
-- a function contract that defines the inputs, outputs, and effects behind each action.
+- `Task` with a lifecycle from new to in-progress to complete;
+- `Agent` actions that plan a proposed change and verify its result;
+- a `Workspace` action that applies a proposed change and requires human approval;
+- synchronizations that carry the task, plan, and verification result between those concepts;
+- function contracts that make each action's inputs, outputs, and effects inspectable.
 
-The first useful result is a validated, inspectable model and a trace showing how an event moves through its declared connections. The model should be reusable by a CLI, application adapter, visual editor, or AI client without changing its semantics.
+The first useful result is a validated, inspectable model and a trace showing how an agent's proposed work reaches an approval boundary. The model should be reusable by a CLI, application adapter, visual editor, or AI client without changing its semantics.
 
 ## Product boundary
 

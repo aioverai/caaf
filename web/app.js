@@ -220,7 +220,7 @@ function renderDetails() {
   const fn = state.design.functions.find(item => item.id === action.uses);
   const effect = fn?.effect ?? 'unknown';
   const badge = byId('effect-badge');
-  badge.textContent = fn?.approval_required ? `${effect} · approval required` : `${effect} effect`;
+  badge.textContent = fn?.requires_approval ? `${effect} · approval required` : `${effect} effect`;
   badge.classList.toggle('write', effect === 'write');
   renderFields(byId('selected-inputs'), action.inputs);
   renderFields(byId('selected-outputs'), action.outputs);
@@ -351,7 +351,7 @@ function focusSelectedNode() {
 }
 
 async function loadExample(name) {
-  const filenames = { commerce: 'commerce.json', 'caaf-self': 'caaf-self.json' };
+  const filenames = { 'agent-workspace': 'agent-workspace.json', commerce: 'commerce.json', 'caaf-self': 'caaf-self.json' };
   try {
     const response = await fetch(`/examples/${filenames[name]}`);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
@@ -366,8 +366,8 @@ async function loadExample(name) {
 byId('example-select').addEventListener('change', event => loadExample(event.target.value));
 byId('preview-form').addEventListener('submit', previewEventFlow);
 byId('load-first-example').addEventListener('click', () => {
-  byId('example-select').value = 'commerce';
-  loadExample('commerce');
+  byId('example-select').value = 'agent-workspace';
+  loadExample('agent-workspace');
 });
 byId('model-file').addEventListener('change', async event => {
   const file = event.target.files?.[0];

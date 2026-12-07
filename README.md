@@ -1,8 +1,8 @@
 # CaaF
 
-**CaaF makes cross-concept behavior visible and checkable before application code is wired together.**
+**CaaF makes agent actions understandable and reviewable through concept contracts.**
 
-In a typical domain flow, one concept's action hands data to another: `Order.submit` may lead to `Payment.authorize`. The contracts for those steps and their handoff are easy to scatter across handlers, services, and integrations. That makes it harder to see whether required inputs are mapped, types agree, state transitions are declared, or a write needs approval.
+When an agent acts across tools and domain boundaries, people need to understand what it plans to change, what data it will use, and where approval is required. CaaF describes that flow as connected concepts, typed function contracts, state transitions, and explicit effects, so the handoff can be inspected before an adapter executes it.
 
 **Concepts as a Function (CaaF)** is a language-neutral model for describing that behavior as **concepts, state, actions, function contracts, and `when` / `then` synchronizations**. The Rust prototype checks that the declared model is internally consistent and previews how an event maps into the next action, without invoking application code.
 
@@ -19,9 +19,12 @@ With Rust/Cargo installed, run these commands from the repository root:
 ```sh
 cargo run -- check examples/commerce.json
 cargo run -- plan examples/commerce.json Order.submit --event amount=42 --event order_id=ord-001
+cargo run -- check examples/agent-workspace.json
+cargo run -- plan examples/agent-workspace.json Task.submit --event task_id=task-42 --event instruction=prepare-release --event workspace_id=repo-1
+cargo run -- plan examples/agent-workspace.json Agent.plan --event task_id=task-42 --event workspace_id=repo-1 --event plan_id=plan-7 --event summary=release-plan --event proposed_changes=update-changelog --event risk=low
 ```
 
-The plan shows the declared `Order.submit` → `Payment.authorize` handoff, mapped values, and the approval boundary before the write. It is a preview: no payment function runs and no state changes.
+The first plan follows a task into an agent plan. The second previews how that proposal reaches `Workspace.apply` and its approval boundary. These are declared handoffs, not a running agent: no LLM is called, no workspace is changed, and no state is mutated. The Commerce example remains as a smaller domain flow.
 
 The [browser explorer](#local-model-explorer) renders concepts, contracts, and connections from that same model. Change the design, and its model-derived views update without hand-coding a separate screen for each domain.
 
@@ -52,7 +55,7 @@ cargo run -- plan examples/commerce.json Order.submit --event amount=42 --event 
 
 `check` validates the example model. `gate` compares `<git-ref>...HEAD` with the path mappings in the supplied design and reports mapped or unmapped paths. The checked-in example is only a dogfooding contract for this repository; it is not a ready-made model for another project.
 
-`plan` shows how an emitted event follows matching `when` / `then` synchronizations, including mapped inputs, declared effects, approval boundaries, and state transitions. It does not invoke function implementations or change state. See [`examples/commerce.json`](examples/commerce.json) for a small domain example.
+`plan` shows how an emitted event follows matching `when` / `then` synchronizations, including mapped inputs, declared effects, approval boundaries, and state transitions. It does not invoke function implementations or change state. Start with [`examples/agent-workspace.json`](examples/agent-workspace.json) for an agent and human review flow, or see [`examples/commerce.json`](examples/commerce.json) for the smaller domain example.
 
 ## Local model explorer
 

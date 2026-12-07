@@ -1,0 +1,145 @@
+{
+  "schema": "caaf.design.v1",
+  "id": "agent-workspace-change",
+  "functions": [
+    {
+      "id": "task.submit",
+      "inputs": { "instruction": "string", "workspace_id": "string" },
+      "outputs": { "task_id": "string", "instruction": "string", "workspace_id": "string" },
+      "effect": "none"
+    },
+    {
+      "id": "agent.plan",
+      "inputs": { "task_id": "string", "instruction": "string", "workspace_id": "string" },
+      "outputs": { "task_id": "string", "workspace_id": "string", "plan_id": "string", "summary": "string", "proposed_changes": "string", "risk": "string" },
+      "effect": "read"
+    },
+    {
+      "id": "workspace.apply",
+      "inputs": { "task_id": "string", "plan_id": "string", "workspace_id": "string", "proposed_changes": "string" },
+      "outputs": { "task_id": "string", "workspace_id": "string", "change_id": "string" },
+      "effect": "write",
+      "requires_approval": true
+    },
+    {
+      "id": "agent.verify",
+      "inputs": { "task_id": "string", "change_id": "string", "workspace_id": "string" },
+      "outputs": { "task_id": "string", "verification_result": "string" },
+      "effect": "read"
+    },
+    {
+      "id": "task.complete",
+      "inputs": { "task_id": "string", "verification_result": "string" },
+      "outputs": { "status": "string" },
+      "effect": "none"
+    }
+  ],
+  "concepts": [
+    {
+      "id": "Task",
+      "state": {
+        "status": { "values": ["new", "in_progress", "complete"], "initial": "new" }
+      },
+      "actions": [
+        {
+          "id": "submit",
+          "inputs": { "instruction": "string", "workspace_id": "string" },
+          "outputs": { "task_id": "string", "instruction": "string", "workspace_id": "string" },
+          "uses": "task.submit",
+          "transitions": [{ "state": "status", "from": "new", "to": "in_progress" }]
+        },
+        {
+          "id": "complete",
+          "inputs": { "task_id": "string", "verification_result": "string" },
+          "outputs": { "status": "string" },
+          "uses": "task.complete",
+          "transitions": [{ "state": "status", "from": "in_progress", "to": "complete" }]
+        }
+      ]
+    },
+    {
+      "id": "Agent",
+      "state": {},
+      "actions": [
+        {
+          "id": "plan",
+          "inputs": { "task_id": "string", "instruction": "string", "workspace_id": "string" },
+          "outputs": { "task_id": "string", "workspace_id": "string", "plan_id": "string", "summary": "string", "proposed_changes": "string", "risk": "string" },
+          "uses": "agent.plan"
+        },
+        {
+          "id": "verify",
+          "inputs": { "task_id": "string", "change_id": "string", "workspace_id": "string" },
+          "outputs": { "task_id": "string", "verification_result": "string" },
+          "uses": "agent.verify"
+        }
+      ]
+    },
+    {
+      "id": "Workspace",
+      "state": {},
+      "actions": [
+        {
+          "id": "apply",
+          "inputs": { "task_id": "string", "plan_id": "string", "workspace_id": "string", "proposed_changes": "string" },
+          "outputs": { "task_id": "string", "workspace_id": "string", "change_id": "string" },
+          "uses": "workspace.apply"
+        }
+      ]
+    }
+  ],
+  "synchronizations": [
+    {
+      "id": "task-to-agent-plan",
+      "when": { "concept": "Task", "action": "submit" },
+      "then": {
+        "concept": "Agent",
+        "action": "plan",
+        "with": {
+          "task_id": "$event.task_id",
+          "instruction": "$event.instruction",
+          "workspace_id": "$event.workspace_id"
+        }
+      }
+    },
+    {
+      "id": "plan-to-approved-workspace-change",
+      "when": { "concept": "Agent", "action": "plan" },
+      "then": {
+        "concept": "Workspace",
+        "action": "apply",
+        "with": {
+          "plan_id": "$event.plan_id",
+          "task_id": "$event.task_id",
+          "workspace_id": "$event.workspace_id",
+          "proposed_changes": "$event.proposed_changes"
+        }
+      }
+    },
+    {
+      "id": "workspace-change-to-agent-verification",
+      "when": { "concept": "Workspace", "action": "apply" },
+      "then": {
+        "concept": "Agent",
+        "action": "verify",
+        "with": {
+          "change_id": "$event.change_id",
+          "task_id": "$event.task_id",
+          "workspace_id": "$event.workspace_id"
+        }
+      }
+    },
+    {
+      "id": "verification-to-task-completion",
+      "when": { "concept": "Agent", "action": "verify" },
+      "then": {
+        "concept": "Task",
+        "action": "complete",
+        "with": {
+          "task_id": "$event.task_id",
+          "verification_result": "$event.verification_result"
+        }
+      }
+    }
+  ]
+}

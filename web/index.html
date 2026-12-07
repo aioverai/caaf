@@ -41,13 +41,14 @@
       <main class="main-content">
         <section class="page-heading">
           <div>
-            <div class="eyebrow">MAKE COMPOSED BEHAVIOR VISIBLE</div>
-            <h1>See how concepts work together</h1>
-            <p>Inspect contracts and event handoffs before connecting application code.</p>
+            <div class="eyebrow">MAKE AGENT ACTIONS UNDERSTANDABLE</div>
+            <h1>See what an agent plans to do</h1>
+            <p>Follow the task, inspect the proposed change, and see where human approval is required.</p>
           </div>
           <div class="example-picker">
             <label for="example-select">Open example</label>
             <select id="example-select">
+              <option value="agent-workspace">Agent workspace change</option>
               <option value="commerce">Commerce flow</option>
               <option value="caaf-self">CaaF dogfood model</option>
             </select>
@@ -77,7 +78,7 @@
               <div class="empty-art"><span>◇</span><b>→</b><span>◇</span></div>
               <h3>Load a CaaF design</h3>
               <p>Open an example or import a <code>caaf.design.v1</code> JSON file to see its concepts and synchronizations.</p>
-              <button id="load-first-example" class="button button-primary">Load commerce example</button>
+              <button id="load-first-example" class="button button-primary">Load agent example</button>
             </div>
             <div id="model-canvas" class="model-canvas" hidden>
               <svg id="connections" class="connections" aria-hidden="true"></svg>
