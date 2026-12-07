@@ -1,0 +1,50 @@
+# CaaF product direction
+
+## Product purpose
+
+CaaF is a language-neutral way to describe and explore how a domain works. A CaaF model makes a system's concepts, state, observable behavior, functions, and connections explicit. The small CaaF engine can validate that model and, over time, execute its declared behavior consistently across programming languages and tools.
+
+The product is about understanding and composing behavior from concepts. Git integration is one possible adapter that can use a model; it is not the product's purpose. Using CaaF to develop CaaF is private dogfooding and should not shape the public product promise.
+
+## Example
+
+A commerce model could describe:
+
+- `Order` with state such as `draft`, `awaiting_payment`, and `confirmed`;
+- actions such as `submit` and `confirm`;
+- a `Payment` concept with an action such as `authorize`;
+- a synchronization: `when Order.submit` then `Payment.authorize`;
+- a function contract that defines the inputs, outputs, and effects behind each action.
+
+The first useful result is a validated, inspectable model and a trace showing how an event moves through its declared connections. The model should be reusable by a CLI, application adapter, visual editor, or AI client without changing its semantics.
+
+## Product boundary
+
+- **Core:** versioned model format, concept/state/action semantics, function contracts, synchronization rules, deterministic validation, and execution traces.
+- **Adapters:** programming-language bindings, application integrations, Git and CI, visual tools, and AI/MCP clients. They translate at the boundary and do not redefine core semantics.
+- **Project dogfooding:** CaaF's own Git workflow may exercise the model and core. It is a development technique, not a feature users need in order to use CaaF.
+
+## Staged path
+
+1. **Model:** define concepts, state, actions, function signatures/effects, and `when` / `then` synchronizations in a versioned language-neutral format.
+2. **Validate:** check references, input/output mappings, state transitions, and effect declarations; show errors tied to the relevant concept or connection.
+3. **Explore:** execute a deterministic example event and produce a concept-level trace of actions, state changes, and emitted events. Keep function implementations behind an explicit boundary.
+4. **Integrate:** add one thin adapter that binds declared functions to real code; use shared examples to prove that other language adapters preserve the same behavior.
+5. **Connect tools:** build optional Git/CI, visual, and AI/MCP adapters on the stable model and engine.
+
+## Current state
+
+The current Rust prototype parses and validates a JSON design and can route changed Git paths to declared review guidance. It does not yet execute domain action flows, persist concept state, bind declared function contracts to arbitrary project code, or provide language adapters. This prototype is a starting point for the model and engine; it is not the product endpoint.
+
+The existing Git path gate can remain as a small internal dogfooding adapter while the core moves toward model validation and deterministic behavior traces.
+
+## Design principles
+
+- Concepts are the units of meaning and composition.
+- State, behavior, synchronization, and function contracts are explicit in the model.
+- Domain coordination uses `when` / `then`; imperative control flow belongs inside an implementation function.
+- Core semantics stay small, deterministic, language-neutral, and independent of AI vendors.
+- AI may help author or explain a model, but it does not silently change its meaning or replace validation.
+- Effects and approval boundaries are visible in the model and execution trace.
+- Integrations remain optional adapters; no single tool or workflow defines CaaF.
+
