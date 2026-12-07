@@ -1,34 +1,33 @@
 # CaaF
 
-**Concepts as a Function: a small, language-neutral engine for composed behavior and a contract gate for Git changes.**
+**Concepts as a Function: an early prototype for describing composed behavior and dogfooding a contract gate on CaaF itself.**
 
-When a contributor changes code, CaaF uses the project's concept contracts to identify affected concepts, run relevant checks, and report incompatibilities grouped by concept. It suggests a contract-aligned next step from the same composition. The goal is to catch meaningful drift early without making reviewers decode every changed line.
+CaaF is currently being used to exercise its own concept contract against changes in this repository. This is dogfooding: it helps us test whether a small, explicit design can connect concepts, state, actions, functions, synchronizations, and changed file paths in a reviewable way.
 
-The maintainer still decides whether a change is accepted. Findings are evidence for review, not automatic approval or rejection of a contributor.
+Today, the Rust CLI validates the design JSON and can compare a Git diff with the paths and review guidance declared in that design. It can report which declared concepts are associated with changed paths and which paths have no declared mapping. It does **not** inspect arbitrary source code to prove behavioral compatibility, run project-specific checks, or generate diagnosis-specific fixes.
 
-## First slice
+Other projects are not restricted from using CaaF by design, but the current prototype is not yet a general-purpose gate for them. A project would need its own CaaF design contract and path mappings; authoring, validating, and maintaining contracts for external repositories is a future capability we still need to build and document. The project maintainer remains responsible for deciding whether a change is accepted.
 
-- Validate the contract model itself: concepts, state, actions, function contracts, and synchronizations.
-- Bind concepts and review actions to changed paths through path-filtered `when` / `then` synchronizations.
-- Read a Git diff, identify affected concepts, and flag changed paths that have no concept contract.
-- Return review guidance grouped by affected concept instead of generating a comment for every changed line.
-- Grow from impact routing into executable contract checks and repair suggestions derived from the same concept composition.
-- Keep analysis deterministic and local by default; no LLM is required for the gate.
+## Current prototype
 
-The current prototype validates the design and routes Git diff paths to concept review actions. Language-aware code checks and automated, finding-specific repair suggestions are future slices; the current guidance is explicit declarative review advice, not an inferred diagnosis.
+- Validate a design model containing concepts, state, actions, function contracts, and synchronizations.
+- Bind declared concepts and review guidance to changed paths through path-filtered `when` / `then` synchronizations.
+- Compare a Git diff with those declarations and report mapped and unmapped paths.
+- Keep this first gate deterministic and local; it does not require an LLM.
+
+Executable contract checks, language-aware source analysis, general onboarding for other repositories, and finding-specific repair suggestions are future work.
 
 ## Review shape
 
 ```text
-Git diff
+Git diff in CaaF
   → changed paths
-  → affected concepts
-  → concept review actions selected through synchronizations
-  → concept-grouped impact report + declared guidance
+  → declared path mappings in CaaF's design
+  → concept-grouped review guidance or unmapped-path report
   → maintainer review
 ```
 
-The gate targets contract and behavior mismatches it can establish from declared checks. It will not claim to infer arbitrary intent or prove that all code is correct. File/line locations may be included as evidence, while the primary review unit stays the affected concept and its contract.
+The current gate checks declared design structure and path mappings. It does not establish arbitrary source-code behavior or prove that code is correct. File/line details can help locate changes, while the review guidance is grouped by the concepts declared in the design.
 
 ## Design model
 
@@ -41,7 +40,7 @@ The first version uses one JSON file and a small JSON type vocabulary (`string`,
 
 ## Language independence
 
-The design contract is the shared boundary, not a promise to reimplement the engine in every language. Rust is the initial reference engine. Future Node.js and Python SDKs/adapters should define and invoke actions through the same versioned JSON contract and conformance examples; they must not fork synchronization or state semantics. Agent clients connect through MCP when supported, with vendor-specific adapters kept outside the core. See [`ARCHITECTURE.md`](ARCHITECTURE.md) and [`spec/design-v1.md`](spec/design-v1.md).
+The design contract is intended to be a shared boundary across languages. Rust is the initial reference implementation. Node.js and Python adapters, shared conformance examples, and MCP support for AI clients are planned; they are not implemented capabilities of this prototype. See [`ARCHITECTURE.md`](ARCHITECTURE.md) and [`spec/design-v1.md`](spec/design-v1.md).
 
 ## Try it
 
@@ -51,7 +50,7 @@ cargo run -- gate examples/caaf-self.json --base main
 ```
 
 Exit codes: `0` for a valid design, `1` for design errors, `2` for command or file errors.
-The `gate` command compares `<git-ref>...HEAD`; each changed path must match a path-filtered `when` synchronization or an explicit `ignored_paths` pattern.
+The `gate` command compares `<git-ref>...HEAD` against the path mappings in the supplied design; each changed path must match a path-filtered `when` synchronization or an explicit `ignored_paths` pattern. The checked-in example is CaaF's own dogfooding contract, not a ready-made contract for another repository.
 
 ## Design
 
@@ -62,12 +61,13 @@ action = observable inputs/outputs + state transitions + function reference
 synchronization = source action event + target action + explicit input mapping
 ```
 
-## Behavioral rule
+## Behavioral rule in the design model
 
 Domain behavior and concept coordination are declared in the design, using `when` / `then` synchronizations and explicit state transitions. Design authors do not encode domain branching as imperative `if` / `else` code. The Rust implementation may use conditionals internally to parse and validate declarations; that implementation detail is not part of the design language. This first slice supports event-triggered `when` / `then` links; conditional guards are not supported yet.
 
-See [`examples/caaf-self.json`](examples/caaf-self.json) for a complete design.
+See [`examples/caaf-self.json`](examples/caaf-self.json) for CaaF's self-dogfooding design.
 
 ## License
 
 Licensed under the Apache License, Version 2.0. See [`LICENSE`](LICENSE).
+
