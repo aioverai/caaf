@@ -6,6 +6,10 @@ CaaF is a language-neutral way to describe and explore how a domain works. A Caa
 
 The product is about understanding and composing behavior from concepts. Git integration is one possible adapter that can use a model; it is not the product's purpose. Using CaaF to develop CaaF is private dogfooding and should not shape the public product promise.
 
+## Research lineage and current distinction
+
+CaaF is informed by the concept-design and synchronization work of Daniel Jackson, Eagon Meng, and others; it is an implementation and product exploration, not a claim to have originated that architecture. The current prototype focuses on a Rust CLI and JSON model for design-time contract validation and direct event-plan previews. It does not yet connect those declarations to application code, while related implementations already explore that connection. A smaller, language-neutral design/checking workflow may be useful, but that advantage remains unvalidated until external developers try it against real workflows and alternatives.
+
 ## Example
 
 A commerce model could describe:

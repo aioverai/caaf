@@ -6,6 +6,12 @@ In a typical domain flow, one concept's action hands data to another: `Order.sub
 
 **Concepts as a Function (CaaF)** is a language-neutral model for describing that behavior as **concepts, state, actions, function contracts, and `when` / `then` synchronizations**. The Rust prototype checks that the declared model is internally consistent and previews how an event maps into the next action, without invoking application code.
 
+## Background and scope
+
+CaaF builds on the established concept-design and synchronization line of work, including Eagon Meng and Daniel Jackson's [“What You See Is What It Does”](https://arxiv.org/abs/2508.14511). CaaF does not claim to originate concept design or synchronization-based composition.
+
+This repository explores a small Rust implementation with a JSON design model, static contract checks, and a read-only event-plan preview. It does **not** inspect application source or prove that a running application follows the model; language adapters and runtime execution are not implemented. The [MIT sync-engine](https://github.com/mit-sdg/sync-engine) is related work with a more complete TypeScript engine and design-to-implementation checks. CaaF's distinct user value is still a hypothesis to validate, not an established advantage.
+
 ## Try the model
 
 With Rust/Cargo installed, run these commands from the repository root:
