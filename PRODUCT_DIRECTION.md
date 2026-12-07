@@ -41,6 +41,9 @@ The existing Git path gate can remain as a small internal dogfooding adapter whi
 ## Design principles
 
 - Concepts are the units of meaning and composition.
+- Keep the model at the smallest level that preserves a real responsibility boundary. A concept should own meaningful behavior or invariants; a noun, field, workflow step, or helper function alone is not enough reason to create one.
+- Before adding a concept, ask whether it has distinct state or invariants, owns behavior that needs an independent boundary, or makes reuse/integration meaningfully clearer. Treat these as design prompts, not a numeric checklist.
+- Keep values such as `amount` and `order_id` as fields, actions such as `submit` as actions, and implementation details as functions unless they grow an independent domain responsibility.
 - State, behavior, synchronization, and function contracts are explicit in the model.
 - Domain coordination uses `when` / `then`; imperative control flow belongs inside an implementation function.
 - Core semantics stay small, deterministic, language-neutral, and independent of AI vendors.

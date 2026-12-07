@@ -7,6 +7,8 @@ Thanks for helping improve CaaF. It is an early prototype, so focused feedback, 
 - Open an issue for a larger feature or a change to model semantics so its scope can be discussed first.
 - Keep the core language-neutral and deterministic. Integrations belong in adapters; AI may assist but must not silently redefine model meaning.
 - Express domain coordination with declared `when` / `then` synchronizations and state transitions. Function implementations may use ordinary control flow internally.
+- Avoid concept explosion: do not turn every noun, field, helper, or workflow step into a concept. Add a concept when it owns a distinct behavior, invariant, lifecycle, or useful integration boundary; otherwise keep it as data or behavior within an existing concept.
+- When proposing a concept, explain what responsibility it owns and why an action, state field, function, or synchronization on an existing concept is not enough. There is no target concept count; prefer the smallest model that stays clear.
 - Be explicit about current limits: `plan` previews a declared flow but does not invoke application functions or mutate state.
 
 ## Local checks

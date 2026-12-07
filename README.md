@@ -26,6 +26,8 @@ The [browser explorer](#local-model-explorer) renders concepts, contracts, and c
 - Explore behavior through deterministic execution traces as the engine grows.
 - Connect the same model to applications, programming languages, Git/CI, visual tools, or AI clients through optional adapters.
 
+Models should stay small and meaningful: values remain fields, steps remain actions, and a new concept earns its place by owning a distinct behavior or domain boundary. See [CaaF's design principles](PRODUCT_DIRECTION.md#design-principles) and [contribution guide](CONTRIBUTING.md).
+
 The core defines the model's semantics. Adapters connect those semantics to a programming language, application, or tool without redefining them. AI can help author or explain a model, but it does not silently change its meaning or replace deterministic validation.
 
 ## Current state

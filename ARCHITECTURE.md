@@ -19,6 +19,18 @@ Rust is the initial reference engine. Language independence comes from the versi
 
 Future adapters should call the same core semantics or implement the same conformance contract. Node.js and Python adapters are useful early targets, but the design must allow other languages without adding language-specific branches to the model.
 
+## Keep concepts meaningful
+
+Do not create a concept for every noun, field, helper, or step in a flow. A concept represents a distinct domain responsibility whose behavior or invariants deserve an explicit boundary. Keep ordinary values inside state and action contracts; keep implementation details inside functions.
+
+Before adding a concept, ask:
+
+- Does it own a meaningful behavior, invariant, or lifecycle?
+- Does a separate boundary make the domain easier to understand, reuse, or integrate?
+- Could the behavior stay clear as an action, state field, or function on an existing concept?
+
+These questions guide judgment rather than impose a rigid checklist. For example, `Order` and `Payment` can be separate concepts when they have distinct responsibilities, while `amount` remains data mapped between their actions.
+
 ## Adapters
 
 - **Application adapters** bind declared function contracts to implementations in a host language.
