@@ -76,6 +76,12 @@ h1 { margin: 6px 0 4px; font: 700 26px Manrope, sans-serif; letter-spacing: -.7p
 .validation-status.invalid { color: #a74c37; }
 .validation-status.invalid .status-dot { background: #d46d52; }
 
+.value-strip { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin: -3px 0 15px; }
+.value-strip article { display: flex; align-items: start; gap: 10px; padding: 11px 13px; border: 1px solid #e3eae4; border-radius: 9px; background: linear-gradient(115deg, #fbfdfa, #f2f7f3); }
+.value-strip article > span { color: #70a18d; font: 10px 'DM Mono', monospace; padding-top: 2px; }
+.value-strip strong { font: 700 10px Manrope, sans-serif; color: #31463d; }
+.value-strip p { margin: 3px 0 0; color: #7a8981; font-size: 9px; line-height: 1.45; }
+
 .graph-panel, .details-panel { background: white; border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); overflow: hidden; }
 .panel-heading { min-height: 66px; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #edf0ec; }
 .panel-heading h2, .details-heading h2 { margin: 0; font: 700 13px Manrope, sans-serif; }
@@ -137,6 +143,20 @@ h1 { margin: 6px 0 4px; font: 700 26px Manrope, sans-serif; letter-spacing: -.7p
 .sync-id { color: #9aa39e; font: 9px 'DM Mono', monospace; }
 .sync-target { border: 0; background: transparent; padding: 0; color: #266d5a; font: 600 10px 'DM Mono', monospace; cursor: pointer; }
 .sync-target:hover { text-decoration: underline; }
+.composition-preview { margin-top: 18px; padding: 16px; border: 1px solid #dfeae2; border-radius: 10px; background: linear-gradient(135deg, #fbfdfa, #f4f8f5); }
+.preview-heading { display: flex; justify-content: space-between; align-items: start; gap: 12px; margin-bottom: 12px; }
+.preview-heading h3 { margin: 4px 0 3px; color: #31463d; font: 700 13px Manrope, sans-serif; }
+.preview-heading p { margin: 0; max-width: 540px; color: #7a8981; font-size: 10px; line-height: 1.5; }
+.preview-readonly { padding: 5px 7px; border-radius: 6px; color: #708278; background: #eaf2ec; font: 9px 'DM Mono', monospace; white-space: nowrap; }
+.preview-fields { display: flex; flex-wrap: wrap; gap: 9px; margin: 0 0 11px; }
+.preview-field { display: grid; gap: 4px; min-width: 150px; color: #718078; font: 9px 'DM Mono', monospace; }
+.preview-field input, .preview-field select { min-height: 32px; border: 1px solid #dce5dd; border-radius: 6px; padding: 6px 8px; background: white; color: #34463e; font: 11px 'DM Sans', sans-serif; outline-color: #64ad9b; }
+.preview-results { display: grid; gap: 8px; margin-top: 12px; }
+.preview-result { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; padding: 9px 10px; border: 1px solid #e6ece6; border-radius: 7px; background: white; color: #5e7066; font-size: 10px; }
+.preview-result code { color: #347d68; background: #edf7f1; border-radius: 4px; padding: 3px 5px; font: 9px 'DM Mono', monospace; }
+.preview-result .mapped-value { color: #34463e; font: 10px 'DM Mono', monospace; }
+.preview-boundary { color: #9a661d; background: #fcf1dc; border-radius: 5px; padding: 4px 6px; font: 9px 'DM Mono', monospace; }
+.preview-source { color: #46866f; font: 9px 'DM Mono', monospace; }
 footer { padding: 17px 2px 0; color: #99a29c; font-size: 9px; }
 footer a { margin-left: 6px; color: #71877b; text-decoration: none; }
 footer a:hover { color: var(--green); text-decoration: underline; }
@@ -147,6 +167,7 @@ footer a:hover { color: var(--green); text-decoration: underline; }
   .app-shell { grid-template-columns: 205px minmax(0,1fr); }
   .main-content { padding: 25px 20px 16px; }
   .overview-card { min-width: auto; flex: 1; padding: 9px; }
+  .value-strip { grid-template-columns: 1fr; }
   .validation-status { display: none; }
 }
 @media (max-width: 700px) {
@@ -163,6 +184,7 @@ footer a:hover { color: var(--green); text-decoration: underline; }
   .example-picker { align-self: stretch; justify-content: space-between; }
   .example-picker select { flex: 1; max-width: 220px; }
   .overview-row { gap: 6px; }
+  .value-strip { gap: 6px; }
   .overview-card { gap: 6px; padding: 8px 6px; }
   .overview-icon { width: 24px; height: 24px; }
   .overview-card strong { font-size: 13px; }
@@ -172,4 +194,6 @@ footer a:hover { color: var(--green); text-decoration: underline; }
   .legend { gap: 10px; }
   .details-grid { grid-template-columns: 1fr; }
   .detail-block { min-height: auto; }
+  .preview-heading { flex-direction: column; }
+  .preview-readonly { white-space: normal; }
 }

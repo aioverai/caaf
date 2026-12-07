@@ -61,6 +61,12 @@
           <div id="model-status" class="validation-status"><span class="status-dot"></span><span>Waiting for a model</span></div>
         </section>
 
+        <section class="value-strip" aria-label="Why model-derived surfaces">
+          <article><span>01</span><div><strong>See the blast radius</strong><p>Follow a concept action through every declared synchronization.</p></div></article>
+          <article><span>02</span><div><strong>Change the design once</strong><p>Concepts, contracts, and connections redraw from the same model.</p></div></article>
+          <article><span>03</span><div><strong>Review before execution</strong><p>Inspect mapped inputs, state changes, and approval boundaries up front.</p></div></article>
+        </section>
+
         <section class="graph-panel">
           <div class="panel-heading">
             <div><h2>Concept map</h2><p>Select an action to inspect its contract and connections.</p></div>
@@ -91,6 +97,11 @@
             <div class="detail-block transitions-block"><h3>State transitions</h3><div id="selected-transitions" class="transition-list"></div></div>
           </div>
           <div class="sync-details"><h3>Connections</h3><div id="selected-syncs" class="sync-list"></div></div>
+          <section class="composition-preview">
+            <div class="preview-heading"><div><div class="eyebrow">MODEL-DRIVEN · PREVIEW ONLY</div><h3>Preview composition</h3><p>Enter the selected action’s declared outputs to see matching synchronizations and mapped inputs.</p></div><span class="preview-readonly">No functions run · no state changes</span></div>
+            <form id="preview-form"><div id="preview-fields" class="preview-fields"></div><button class="button button-primary" type="submit">Preview event flow</button></form>
+            <div id="preview-results" class="preview-results" aria-live="polite"><span class="no-fields">Preview follows the model’s when / then declarations.</span></div>
+          </section>
         </section>
 
         <footer>Built around the model. <a href="https://github.com/aioverai/caaf" target="_blank" rel="noreferrer">CaaF on GitHub ↗</a></footer>

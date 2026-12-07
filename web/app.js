@@ -152,7 +152,7 @@ function renderGraph() {
       card.style.top = `${TOP_OFFSET + actionIndex * ROW_HEIGHT}px`;
       card.setAttribute('aria-label', `${concept.id}.${action.id}, ${fn?.effect ?? 'unknown'} effect`);
       card.append(element('div', 'node-topline'));
-      card.firstChild.append(element('span', 'node-action', action.id), element('span', `node-effect${fn?.effect === 'write' ? ' write' : ''}`, fn?.approval_required ? 'approval' : (fn?.effect ?? 'function')));
+      card.firstChild.append(element('span', 'node-action', action.id), element('span', `node-effect${fn?.effect === 'write' ? ' write' : ''}`, fn?.requires_approval ? 'approval' : (fn?.effect ?? 'function')));
       card.append(element('div', 'node-function', action.uses));
       card.append(element('div', 'node-divider'));
       const contracts = element('div', 'node-contract');
@@ -224,6 +224,7 @@ function renderDetails() {
   badge.classList.toggle('write', effect === 'write');
   renderFields(byId('selected-inputs'), action.inputs);
   renderFields(byId('selected-outputs'), action.outputs);
+  renderPreviewFields(action.outputs);
 
   const transitionBox = byId('selected-transitions');
   transitionBox.replaceChildren();
@@ -265,6 +266,77 @@ function renderFields(container, fields = {}) {
   }
 }
 
+function renderPreviewFields(outputs = {}) {
+  const container = byId('preview-fields');
+  const results = byId('preview-results');
+  container.replaceChildren();
+  results.replaceChildren(element('span', 'no-fields', 'Preview follows the model’s when / then declarations.'));
+  for (const [name, type] of Object.entries(outputs ?? {})) {
+    const label = element('label', 'preview-field', name);
+    let input;
+    if (type === 'boolean') {
+      input = document.createElement('select');
+      for (const value of ['true', 'false']) input.append(element('option', '', value));
+    } else {
+      input = document.createElement('input');
+      input.type = type === 'number' || type === 'integer' ? 'number' : 'text';
+      if (input.type === 'number') input.step = type === 'integer' ? '1' : 'any';
+      input.placeholder = type === 'number' || type === 'integer' ? '42' : 'example';
+    }
+    input.name = name;
+    input.required = true;
+    label.append(input);
+    container.append(label);
+  }
+  if (!Object.keys(outputs ?? {}).length) container.append(element('span', 'no-fields', 'This action declares no event outputs.'));
+}
+
+function previewEventFlow(event) {
+  event.preventDefault();
+  const selected = selectedAction();
+  if (!selected) return;
+  const { concept, action } = selected;
+  const values = {};
+  for (const [name, type] of Object.entries(action.outputs ?? {})) {
+    const field = event.currentTarget.elements.namedItem(name);
+    if (!field) continue;
+    if (type === 'boolean') values[name] = field.value === 'true';
+    else if (type === 'number' || type === 'integer') values[name] = Number(field.value);
+    else values[name] = field.value;
+  }
+
+  const results = byId('preview-results');
+  results.replaceChildren();
+  results.append(element('div', 'preview-source', `when ${concept.id}.${action.id} emits ${JSON.stringify(values)}`));
+  const syncs = state.design.synchronizations.filter(sync =>
+    sync.when.concept === concept.id && sync.when.action === action.id);
+  if (!syncs.length) {
+    results.append(element('span', 'no-fields', 'No matching when / then synchronization is declared.'));
+    return;
+  }
+
+  for (const sync of syncs) {
+    const row = element('div', 'preview-result');
+    row.append(element('code', '', `then ${sync.then.concept}.${sync.then.action}`));
+    const mappings = sync.then.with ?? {};
+    for (const [targetName, expression] of Object.entries(mappings)) {
+      let value = expression;
+      if (typeof expression === 'string' && expression.startsWith('$event.')) {
+        value = values[expression.slice('$event.'.length)] ?? '(missing event value)';
+      }
+      row.append(element('span', 'mapped-value', `${targetName} = ${String(value)}`));
+    }
+    const targetConcept = state.design.concepts.find(item => item.id === sync.then.concept);
+    const targetAction = targetConcept?.actions?.find(item => item.id === sync.then.action);
+    const targetFunction = state.design.functions.find(item => item.id === targetAction?.uses);
+    if (targetFunction?.requires_approval) row.append(element('span', 'preview-boundary', 'approval required before write'));
+    for (const transition of targetAction?.transitions ?? []) {
+      row.append(element('span', 'preview-source', `${transition.state}: ${transition.from} → ${transition.to}`));
+    }
+    results.append(row);
+  }
+}
+
 function selectEndpoint(conceptId, actionId) {
   state.selectedConcept = conceptId;
   state.selectedAction = actionId;
@@ -292,6 +364,7 @@ async function loadExample(name) {
 }
 
 byId('example-select').addEventListener('change', event => loadExample(event.target.value));
+byId('preview-form').addEventListener('submit', previewEventFlow);
 byId('load-first-example').addEventListener('click', () => {
   byId('example-select').value = 'commerce';
   loadExample('commerce');
