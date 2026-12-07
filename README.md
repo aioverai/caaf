@@ -17,7 +17,7 @@ The core defines the model's semantics. Adapters connect those semantics to a pr
 
 ## Current state
 
-CaaF is an early prototype. The Rust CLI currently parses and validates a JSON design and can route changed Git paths to guidance declared in the design. It does **not** yet execute domain action flows, persist concept state, bind function contracts to arbitrary application code, or provide language adapters.
+CaaF is an early prototype. The Rust CLI parses and validates a JSON design, previews a declared event's direct `when` / `then` calls, and can route changed Git paths to guidance declared in the design. The preview does not invoke function implementations or change state. CaaF does **not** yet execute domain action flows, persist concept state, bind function contracts to arbitrary application code, or provide language adapters.
 
 Git integration is an optional adapter and is currently used for private project dogfooding. It is not the product's purpose or a requirement for using CaaF. The [product direction](PRODUCT_DIRECTION.md) and [architecture](ARCHITECTURE.md) describe the intended core and staged path.
 
@@ -26,9 +26,12 @@ Git integration is an optional adapter and is currently used for private project
 ```sh
 cargo run -- check examples/caaf-self.json
 cargo run -- gate examples/caaf-self.json --base main
+cargo run -- plan examples/commerce.json Order.submit --event amount=42 --event order_id=ord-001
 ```
 
 `check` validates the example model. `gate` compares `<git-ref>...HEAD` with the path mappings in the supplied design and reports mapped or unmapped paths. The checked-in example is only a dogfooding contract for this repository; it is not a ready-made model for another project.
+
+`plan` shows how an emitted event follows matching `when` / `then` synchronizations, including mapped inputs, declared effects, approval boundaries, and state transitions. It does not invoke function implementations or change state. See [`examples/commerce.json`](examples/commerce.json) for a small domain example.
 
 Exit codes: `0` for a valid design / covered paths, `1` for design errors or unmapped changed paths, `2` for command or file errors.
 
@@ -52,4 +55,3 @@ Rust is the initial reference implementation. Node.js and Python bindings, share
 ## License
 
 Licensed under the Apache License, Version 2.0. See [`LICENSE`](LICENSE).
-

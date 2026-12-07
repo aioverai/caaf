@@ -96,6 +96,9 @@ struct ActionRef {
     inputs: Fields,
     outputs: Fields,
     guidance: Option<String>,
+    uses: String,
+    effect: String,
+    requires_approval: bool,
 }
 
 fn main() {
@@ -103,8 +106,9 @@ fn main() {
     match args.as_slice() {
         [command, path] if command == "check" => check_command(path),
         [command, path, flag, base] if command == "gate" && flag == "--base" => gate_command(path, base),
+        [command, path, endpoint, rest @ ..] if command == "plan" => plan_command(path, endpoint, rest),
         _ => {
-            eprintln!("usage:\n  caaf check <design.json>\n  caaf gate <design.json> --base <git-ref>");
+            eprintln!("usage:\n  caaf check <design.json>\n  caaf gate <design.json> --base <git-ref>\n  caaf plan <design.json> <Concept.action> [--event key=value ...]");
             process::exit(2);
         }
     }
@@ -189,6 +193,116 @@ fn gate_command(path: &str, base: &str) {
     println!("\nOK  all changed paths are covered by concept synchronizations");
 }
 
+fn plan_command(path: &str, endpoint: &str, args: &[String]) {
+    let design = read_design(path);
+    let errors = lint(&design);
+    if !errors.is_empty() {
+        for error in errors { println!("ERROR {error}"); }
+        process::exit(1);
+    }
+
+    let Some((source_concept, source_action)) = endpoint.split_once('.') else {
+        eprintln!("invalid action '{endpoint}'; expected Concept.action");
+        process::exit(2);
+    };
+    let actions = action_index(&design);
+    let key = (source_concept.to_string(), source_action.to_string());
+    let Some(source) = actions.get(&key) else {
+        eprintln!("unknown action '{endpoint}'");
+        process::exit(1);
+    };
+
+    let mut event = BTreeMap::new();
+    let mut index = 0;
+    while index < args.len() {
+        if args[index] != "--event" || index + 1 >= args.len() {
+            eprintln!("invalid plan arguments; use --event key=value");
+            process::exit(2);
+        }
+        let Some((name, value)) = args[index + 1].split_once('=') else {
+            eprintln!("invalid event value '{}'; expected key=value", args[index + 1]);
+            process::exit(2);
+        };
+        if event.insert(name.to_string(), value.to_string()).is_some() {
+            eprintln!("duplicate event field '{name}'");
+            process::exit(2);
+        }
+        index += 2;
+    }
+
+    if event.len() != source.outputs.len() {
+        eprintln!("event for '{endpoint}' must provide every declared output field");
+        process::exit(1);
+    }
+    for (name, kind) in &source.outputs {
+        let Some(value) = event.get(name) else {
+            eprintln!("event for '{endpoint}' is missing output '{name}'");
+            process::exit(1);
+        };
+        if !value_matches_type(value, kind) {
+            eprintln!("event field '{name}' must be a {kind}, got '{value}'");
+            process::exit(1);
+        }
+    }
+    if event.keys().any(|name| !source.outputs.contains_key(name)) {
+        eprintln!("event contains a field not declared as an output of '{endpoint}'");
+        process::exit(1);
+    }
+
+    println!("PLAN {} — {endpoint}", design.id);
+    println!("  event: {}", format_fields(&event));
+    for transition in target_transitions(&design, source_concept, source_action) {
+        println!("  transition: {}.{} {}: {} → {}", source_concept, source_action, transition.state, transition.from, transition.to);
+    }
+    let mut planned = 0;
+    for sync in &design.synchronizations {
+        if sync.when.concept != source_concept || sync.when.action != source_action { continue; }
+        if let Some(pattern) = &sync.when.path {
+            let Some(path_value) = event.get("path") else { continue; };
+            if !glob_matches(pattern, path_value) { continue; }
+        }
+        let target_key = (sync.then.concept.clone(), sync.then.action.clone());
+        let Some(target) = actions.get(&target_key) else { continue; };
+        let mapped: BTreeMap<String, String> = sync.then.with.iter().filter_map(|(field, expr)| {
+            expr.strip_prefix("$event.").and_then(|source_field| event.get(source_field))
+                .map(|value| (field.clone(), value.clone()))
+        }).collect();
+        planned += 1;
+        println!("  when/then {}: {}.{} → {}.{}", sync.id, sync.when.concept, sync.when.action, sync.then.concept, sync.then.action);
+        println!("    inputs: {}", format_fields(&mapped));
+        println!("    function: {} (effect: {})", target.uses, target.effect);
+        if target.requires_approval { println!("    boundary: approval required before write"); }
+        for transition in target_transitions(&design, &sync.then.concept, &sync.then.action) {
+            println!("    transition: {}.{} {}: {} → {}", sync.then.concept, sync.then.action, transition.state, transition.from, transition.to);
+        }
+    }
+    if planned == 0 {
+        println!("  no matching synchronizations");
+    }
+    println!("NOTE  plan only; function implementations are not invoked and state is not changed");
+}
+
+fn value_matches_type(value: &str, kind: &str) -> bool {
+    match kind {
+        "string" => true,
+        "number" => value.parse::<f64>().map(|number| number.is_finite()).unwrap_or(false),
+        "boolean" => value == "true" || value == "false",
+        _ => false,
+    }
+}
+
+fn format_fields(fields: &BTreeMap<String, String>) -> String {
+    if fields.is_empty() { return "{}".into(); }
+    let values: Vec<String> = fields.iter().map(|(key, value)| format!("{key}={value}")).collect();
+    format!("{{{}}}", values.join(", "))
+}
+
+fn target_transitions<'a>(design: &'a Design, concept_id: &str, action_id: &str) -> &'a [Transition] {
+    design.concepts.iter().find(|concept| concept.id == concept_id)
+        .and_then(|concept| concept.actions.iter().find(|action| action.id == action_id))
+        .map(|action| action.transitions.as_slice()).unwrap_or(&[])
+}
+
 fn git_changed_paths(base: &str) -> Result<Vec<String>, String> {
     let range = format!("{base}...HEAD");
     let output = Command::new("git")
@@ -206,10 +320,15 @@ fn git_changed_paths(base: &str) -> Result<Vec<String>, String> {
 
 fn action_index(design: &Design) -> BTreeMap<(String, String), ActionRef> {
     let mut actions = BTreeMap::new();
+    let functions: BTreeMap<&str, &Function> = design.functions.iter().map(|function| (function.id.as_str(), function)).collect();
     for concept in &design.concepts {
         for action in &concept.actions {
+            let function = functions.get(action.uses.as_str());
             actions.insert((concept.id.clone(), action.id.clone()), ActionRef {
                 inputs: action.inputs.clone(), outputs: action.outputs.clone(), guidance: action.guidance.clone(),
+                uses: action.uses.clone(),
+                effect: function.map(|function| function.effect.clone()).unwrap_or_default(),
+                requires_approval: function.map(|function| function.requires_approval).unwrap_or(false),
             });
         }
     }
@@ -270,7 +389,13 @@ fn lint(design: &Design) -> Vec<String> {
         }
         for action in &concept.actions {
             let key = (concept.id.clone(), action.id.clone());
-            if actions.insert(key, ActionRef { inputs: action.inputs.clone(), outputs: action.outputs.clone(), guidance: action.guidance.clone() }).is_some() {
+            let function = functions.get(&action.uses);
+            if actions.insert(key, ActionRef {
+                inputs: action.inputs.clone(), outputs: action.outputs.clone(), guidance: action.guidance.clone(),
+                uses: action.uses.clone(),
+                effect: function.map(|function| function.effect.clone()).unwrap_or_default(),
+                requires_approval: function.map(|function| function.requires_approval).unwrap_or(false),
+            }).is_some() {
                 errors.push(format!("concept '{}': duplicate action id '{}'", concept.id, action.id));
             }
             check_fields(&format!("action '{}.{}' inputs", concept.id, action.id), &action.inputs, &mut errors);

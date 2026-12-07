@@ -34,7 +34,7 @@ The first useful result is a validated, inspectable model and a trace showing ho
 
 ## Current state
 
-The current Rust prototype parses and validates a JSON design and can route changed Git paths to declared review guidance. It does not yet execute domain action flows, persist concept state, bind declared function contracts to arbitrary project code, or provide language adapters. This prototype is a starting point for the model and engine; it is not the product endpoint.
+The current Rust prototype parses and validates a JSON design, previews direct `when` / `then` calls for a supplied event, and can route changed Git paths to declared review guidance. The preview does not invoke functions or mutate state. The engine does not yet execute domain action flows, persist concept state, bind declared function contracts to arbitrary project code, or provide language adapters. This prototype is a starting point for the model and engine; it is not the product endpoint.
 
 The existing Git path gate can remain as a small internal dogfooding adapter while the core moves toward model validation and deterministic behavior traces.
 
@@ -47,4 +47,3 @@ The existing Git path gate can remain as a small internal dogfooding adapter whi
 - AI may help author or explain a model, but it does not silently change its meaning or replace validation.
 - Effects and approval boundaries are visible in the model and execution trace.
 - Integrations remain optional adapters; no single tool or workflow defines CaaF.
-

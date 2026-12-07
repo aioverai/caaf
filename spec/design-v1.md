@@ -22,5 +22,4 @@ Domain coordination is declarative. Authors express it with `when` / `then` and 
 
 ## Scope of v1
 
-The current prototype parses and validates the model and offers a Git path gate for dogfooding. It does not yet execute domain action flows, persist state, invoke arbitrary application functions, or provide a cross-language invocation protocol. Conditional guards, runtime semantics, and adapter protocols must be specified before implementations depend on them.
-
+The current prototype parses and validates the model, previews direct synchronization calls for a supplied event, and offers a Git path gate for dogfooding. The preview is a plan only: it does not execute domain action flows, persist state, or invoke arbitrary application functions. A cross-language invocation protocol is also not yet implemented. Conditional guards, full runtime semantics, and adapter protocols must be specified before implementations depend on them.

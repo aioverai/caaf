@@ -1,0 +1,67 @@
+{
+  "schema": "caaf.design.v1",
+  "id": "commerce",
+  "functions": [
+    {
+      "id": "order.submit",
+      "inputs": { "customer_id": "string" },
+      "outputs": { "amount": "number", "order_id": "string" },
+      "effect": "none"
+    },
+    {
+      "id": "payment.authorize",
+      "inputs": { "amount": "number", "order_id": "string" },
+      "outputs": { "authorization_id": "string" },
+      "effect": "write",
+      "requires_approval": true
+    }
+  ],
+  "concepts": [
+    {
+      "id": "Order",
+      "state": {
+        "status": {
+          "values": ["draft", "submitted"],
+          "initial": "draft"
+        }
+      },
+      "actions": [
+        {
+          "id": "submit",
+          "inputs": { "customer_id": "string" },
+          "outputs": { "amount": "number", "order_id": "string" },
+          "uses": "order.submit",
+          "transitions": [
+            { "state": "status", "from": "draft", "to": "submitted" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "Payment",
+      "state": {},
+      "actions": [
+        {
+          "id": "authorize",
+          "inputs": { "amount": "number", "order_id": "string" },
+          "outputs": { "authorization_id": "string" },
+          "uses": "payment.authorize"
+        }
+      ]
+    }
+  ],
+  "synchronizations": [
+    {
+      "id": "submit-order-authorizes-payment",
+      "when": { "concept": "Order", "action": "submit" },
+      "then": {
+        "concept": "Payment",
+        "action": "authorize",
+        "with": {
+          "amount": "$event.amount",
+          "order_id": "$event.order_id"
+        }
+      }
+    }
+  ]
+}

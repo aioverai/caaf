@@ -31,9 +31,8 @@ Adapter transport is not frozen. Keep boundaries narrow and prove what crosses t
 
 ## Current prototype
 
-The Rust CLI parses and validates the design model. Its Git command compares changed paths with declared mappings and reports associated review guidance. It does not yet execute domain actions, persist state, invoke application functions, or provide language bindings.
+The Rust CLI parses and validates the design model, previews a source event's direct `when` / `then` calls, and offers a Git path gate for dogfooding. The plan preview does not invoke application functions or change state. The engine does not yet execute domain actions, persist state, or provide language bindings.
 
 ## Dogfooding
 
 CaaF may use its own model and Git workflow to exercise changes to the core. This helps test the model while it evolves. It stays an internal development practice; users do not need a Git repository or a contribution gate to use CaaF.
-

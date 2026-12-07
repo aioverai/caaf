@@ -103,6 +103,21 @@
       "then": { "concept": "project_interface", "action": "inspect_change", "with": { "path": "$event.path" } }
     },
     {
+      "id": "architecture-to-interface-review",
+      "when": { "concept": "contribution", "action": "path_changed", "path": "ARCHITECTURE.md" },
+      "then": { "concept": "project_interface", "action": "inspect_change", "with": { "path": "$event.path" } }
+    },
+    {
+      "id": "product-direction-to-interface-review",
+      "when": { "concept": "contribution", "action": "path_changed", "path": "PRODUCT_DIRECTION.md" },
+      "then": { "concept": "project_interface", "action": "inspect_change", "with": { "path": "$event.path" } }
+    },
+    {
+      "id": "specification-to-design-review",
+      "when": { "concept": "contribution", "action": "path_changed", "path": "spec/**" },
+      "then": { "concept": "design_model", "action": "inspect_change", "with": { "path": "$event.path" } }
+    },
+    {
       "id": "build-config-to-interface-review",
       "when": { "concept": "contribution", "action": "path_changed", "path": ".cargo/**" },
       "then": { "concept": "project_interface", "action": "inspect_change", "with": { "path": "$event.path" } }

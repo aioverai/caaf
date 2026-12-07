@@ -2,7 +2,7 @@
 name = "caaf"
 version = "0.1.0"
 edition = "2024"
-description = "A language-neutral concept runtime and contribution gate"
+description = "A language-neutral model and engine for composing concepts, state, and behavior"
 license = "Apache-2.0"
 
 [dependencies]
