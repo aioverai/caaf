@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f5f6f3" />
+    <title>CaaF — Model Explorer</title>
+    <link rel="stylesheet" href="styles.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="index.html" aria-label="CaaF Model Explorer home">
+        <span class="brand-mark">C</span>
+        <span><strong>CaaF</strong><small>MODEL EXPLORER</small></span>
+      </a>
+      <div class="topbar-right">
+        <span class="local-pill"><i></i> LOCAL · READ ONLY</span>
+        <label class="button button-secondary import-button" for="model-file">Import model</label>
+        <input id="model-file" type="file" accept=".json,application/json" />
+      </div>
+    </header>
+
+    <div class="app-shell">
+      <aside class="sidebar">
+        <div class="sidebar-heading">WORKSPACE</div>
+        <div id="model-summary" class="model-summary empty-summary">
+          <span class="summary-icon">◇</span>
+          <span><strong>No model loaded</strong><small>Choose an example or import JSON</small></span>
+        </div>
+        <div class="sidebar-heading concepts-heading">
+          <span>CONCEPTS</span><span id="concept-count" class="count-badge">0</span>
+        </div>
+        <nav id="concept-nav" class="concept-nav" aria-label="Concepts"></nav>
+        <div class="sidebar-bottom">
+          <span class="status-dot"></span>
+          <span>Model meaning stays in the design</span>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <section class="page-heading">
+          <div>
+            <div class="eyebrow">LANGUAGE-NEUTRAL DESIGN</div>
+            <h1>Explore a model</h1>
+            <p>Concepts, state, actions, and the connections between them.</p>
+          </div>
+          <div class="example-picker">
+            <label for="example-select">Open example</label>
+            <select id="example-select">
+              <option value="commerce">Commerce flow</option>
+              <option value="caaf-self">CaaF dogfood model</option>
+            </select>
+          </div>
+        </section>
+
+        <section class="overview-row" aria-label="Model summary">
+          <div class="overview-card"><span class="overview-icon icon-concepts">◇</span><span><strong id="stat-concepts">—</strong><small>Concepts</small></span></div>
+          <div class="overview-card"><span class="overview-icon icon-actions">↗</span><span><strong id="stat-actions">—</strong><small>Actions</small></span></div>
+          <div class="overview-card"><span class="overview-icon icon-sync">⇢</span><span><strong id="stat-syncs">—</strong><small>Synchronizations</small></span></div>
+          <div id="model-status" class="validation-status"><span class="status-dot"></span><span>Waiting for a model</span></div>
+        </section>
+
+        <section class="graph-panel">
+          <div class="panel-heading">
+            <div><h2>Concept map</h2><p>Select an action to inspect its contract and connections.</p></div>
+            <div class="legend"><span><i class="legend-line"></i> when / then</span><span><i class="legend-node"></i> action</span></div>
+          </div>
+          <div id="graph-scroll" class="graph-scroll">
+            <div id="empty-state" class="empty-state">
+              <div class="empty-art"><span>◇</span><b>→</b><span>◇</span></div>
+              <h3>Load a CaaF design</h3>
+              <p>Open an example or import a <code>caaf.design.v1</code> JSON file to see its concepts and synchronizations.</p>
+              <button id="load-first-example" class="button button-primary">Load commerce example</button>
+            </div>
+            <div id="model-canvas" class="model-canvas" hidden>
+              <svg id="connections" class="connections" aria-hidden="true"></svg>
+              <div id="graph-nodes" class="graph-nodes"></div>
+            </div>
+          </div>
+        </section>
+
+        <section id="details-panel" class="details-panel" hidden>
+          <div class="details-heading">
+            <div><div class="eyebrow">SELECTED ACTION</div><h2 id="selected-title"></h2></div>
+            <span id="effect-badge" class="effect-badge"></span>
+          </div>
+          <div class="details-grid">
+            <div class="detail-block"><h3>Inputs</h3><div id="selected-inputs" class="field-list"></div></div>
+            <div class="detail-block"><h3>Outputs</h3><div id="selected-outputs" class="field-list"></div></div>
+            <div class="detail-block transitions-block"><h3>State transitions</h3><div id="selected-transitions" class="transition-list"></div></div>
+          </div>
+          <div class="sync-details"><h3>Connections</h3><div id="selected-syncs" class="sync-list"></div></div>
+        </section>
+
+        <footer>Built around the model. <a href="https://github.com/aioverai/caaf" target="_blank" rel="noreferrer">CaaF on GitHub ↗</a></footer>
+      </main>
+    </div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </body>
+</html>

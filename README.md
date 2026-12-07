@@ -33,6 +33,18 @@ cargo run -- plan examples/commerce.json Order.submit --event amount=42 --event 
 
 `plan` shows how an emitted event follows matching `when` / `then` synchronizations, including mapped inputs, declared effects, approval boundaries, and state transitions. It does not invoke function implementations or change state. See [`examples/commerce.json`](examples/commerce.json) for a small domain example.
 
+## Local model explorer
+
+The read-only browser explorer draws concepts, actions, state transitions, and `when` / `then` connections directly from a CaaF JSON design. It can load the included examples or a local JSON file. The browser checks the model's basic shape; `cargo run -- check <design.json>` remains the full contract validator.
+
+From the repository root, start the static local server:
+
+```powershell
+python -m http.server 4173 --bind 127.0.0.1
+```
+
+Then open <http://127.0.0.1:4173/web/>. Stop the server with `Ctrl+C` in PowerShell.
+
 Exit codes: `0` for a valid design / covered paths, `1` for design errors or unmapped changed paths, `2` for command or file errors.
 
 ## Model shape

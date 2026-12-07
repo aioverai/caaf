@@ -26,6 +26,12 @@
       "inputs": { "path": "string" },
       "outputs": { "review_note": "string" },
       "effect": "none"
+    },
+    {
+      "id": "explorer.inspect-change",
+      "inputs": { "path": "string" },
+      "outputs": { "review_note": "string" },
+      "effect": "none"
     }
   ],
   "concepts": [
@@ -77,6 +83,19 @@
           "outputs": { "review_note": "string" },
           "uses": "project.inspect-change",
           "guidance": "Check command behavior, dependency and build boundaries, and documented usage; update the README when the public CLI contract changes."
+        }
+      ]
+    },
+    {
+      "id": "model_explorer",
+      "state": {},
+      "actions": [
+        {
+          "id": "inspect_change",
+          "inputs": { "path": "string" },
+          "outputs": { "review_note": "string" },
+          "uses": "explorer.inspect-change",
+          "guidance": "Check that the browser view is derived from the same model, keeps imported content safe, and leaves full contract validation to the Rust core."
         }
       ]
     }
@@ -136,6 +155,11 @@
       "id": "workflow-to-interface-review",
       "when": { "concept": "contribution", "action": "path_changed", "path": ".github/workflows/**" },
       "then": { "concept": "project_interface", "action": "inspect_change", "with": { "path": "$event.path" } }
+    },
+    {
+      "id": "web-interface-to-explorer-review",
+      "when": { "concept": "contribution", "action": "path_changed", "path": "web/**" },
+      "then": { "concept": "model_explorer", "action": "inspect_change", "with": { "path": "$event.path" } }
     }
   ]
 }

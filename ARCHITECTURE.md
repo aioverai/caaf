@@ -31,7 +31,7 @@ Adapter transport is not frozen. Keep boundaries narrow and prove what crosses t
 
 ## Current prototype
 
-The Rust CLI parses and validates the design model, previews a source event's direct `when` / `then` calls, and offers a Git path gate for dogfooding. The plan preview does not invoke application functions or change state. The engine does not yet execute domain actions, persist state, or provide language bindings.
+The Rust CLI parses and validates the design model, previews a source event's direct `when` / `then` calls, and offers a Git path gate for dogfooding. A static, read-only browser explorer renders the same JSON model for inspection. The plan preview and explorer do not invoke application functions or change state. The engine does not yet execute domain actions, persist state, or provide language bindings.
 
 ## Dogfooding
 
