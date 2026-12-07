@@ -1,22 +1,39 @@
 # CaaF architecture
 
-## Keep the motor small
+## Product core
 
-**Target core:** interpret versioned design contracts; own concept state, action dispatch, `when` / `then` synchronization, deterministic validation, and the approval boundary around declared effects. Product-specific business rules and provider SDKs stay outside the core.
+CaaF is a language-neutral conceptual model and a small engine for describing and exploring composed behavior. The model names concepts, their state and actions, the function contracts behind those actions, and the `when` / `then` synchronizations that connect them.
 
-**Current prototype:** validate the design contract and route changed Git paths to concept review guidance. Runtime state execution and language adapters have not been implemented yet.
+The core owns:
 
-Rust is the first reference engine because the current prototype is Rust. Language independence comes from the versioned JSON design format, protocol rules, and shared conformance examples—not from maintaining three independent implementations of the same semantics.
+- a versioned model format and stable domain semantics;
+- deterministic validation of references, contracts, transitions, synchronization mappings, and declared effects;
+- concept action dispatch and explicit state changes;
+- execution traces that explain which concepts acted, what state changed, and which event connected the next action.
 
-## Language and agent adapters
+The core does not own product-specific business implementations, persistence vendors, application frameworks, Git providers, or AI-vendor behavior. Implementation functions remain behind an explicit boundary.
 
-- **Rust engine:** reference semantics and local Git contract gate.
-- **Node.js and Python SDKs:** author or implement concept functions against the shared JSON contracts; call the engine through a stable adapter protocol.
-- **AI clients:** use MCP where available. Vendor-specific connectors translate at the edge and do not add vendor branches to the core.
-- **Other languages:** implement the same adapter protocol and pass the same conformance examples.
+## Small and language-neutral
 
-The adapter transport is not frozen yet. Keep it behind a narrow interface until the first Node.js/Python adapter proves what needs to cross the boundary.
+Rust is the initial reference engine. Language independence comes from the versioned JSON model, protocol rules, and shared conformance examples—not from maintaining independent implementations that slowly diverge.
+
+Future adapters should call the same core semantics or implement the same conformance contract. Node.js and Python adapters are useful early targets, but the design must allow other languages without adding language-specific branches to the model.
+
+## Adapters
+
+- **Application adapters** bind declared function contracts to implementations in a host language.
+- **Persistence adapters** store concept state through an explicit interface.
+- **Git and CI adapters** may connect changed code to a model. The current local path gate is an early dogfooding adapter, not the product core.
+- **Visual tools** may author and inspect the same versioned model.
+- **AI/MCP adapters** may help author, explain, or navigate models. They remain optional and cannot silently redefine model semantics.
+
+Adapter transport is not frozen. Keep boundaries narrow and prove what crosses them with one real adapter and shared examples before standardizing a transport.
+
+## Current prototype
+
+The Rust CLI parses and validates the design model. Its Git command compares changed paths with declared mappings and reports associated review guidance. It does not yet execute domain actions, persist state, invoke application functions, or provide language bindings.
 
 ## Dogfooding
 
-The repository's pull-request workflow runs CaaF against its own concept design. CaaF reports impacts by concept; ordinary compiler and CI checks remain independent evidence. The gate does not approve or merge contributions.
+CaaF may use its own model and Git workflow to exercise changes to the core. This helps test the model while it evolves. It stays an internal development practice; users do not need a Git repository or a contribution gate to use CaaF.
+
