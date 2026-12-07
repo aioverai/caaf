@@ -113,7 +113,114 @@ function renderNavigation() {
     button.setAttribute('aria-current', concept.id === state.selectedConcept ? 'true' : 'false');
     button.append(element('span', 'concept-glyph', '◇'), element('span', 'concept-name', concept.id), element('span', 'concept-action-count', String(concept.actions?.length ?? 0)));
     button.addEventListener('click', () => {
-      …1726 tokens truncated…ct} · approval required` : `${effect} effect`;
+      state.selectedConcept = concept.id;
+      state.selectedAction = concept.actions?.[0]?.id ?? null;
+      render();
+    });
+    nav.append(button);
+  }
+}
+
+function renderGraph() {
+  const canvas = byId('model-canvas');
+  const empty = byId('empty-state');
+  const svg = byId('connections');
+  const nodes = byId('graph-nodes');
+  if (!state.design) {
+    canvas.hidden = true;
+    empty.hidden = false;
+    return;
+  }
+
+  empty.hidden = true;
+  canvas.hidden = false;
+  nodes.replaceChildren();
+  svg.replaceChildren();
+
+  const lanes = state.design.concepts.map((concept, laneIndex) => {
+    const lane = element('section', 'concept-lane');
+    lane.style.left = `${laneIndex * LANE_WIDTH + 18}px`;
+    const title = element('div', 'lane-title');
+    title.append(document.createTextNode(concept.id), element('span', 'lane-count', `${concept.actions?.length ?? 0} actions`));
+    lane.append(title);
+
+    (concept.actions ?? []).forEach((action, actionIndex) => {
+      const fn = state.design.functions.find(item => item.id === action.uses);
+      const card = element('button', `action-node${concept.id === state.selectedConcept && action.id === state.selectedAction ? ' selected' : ''}`);
+      card.type = 'button';
+      card.style.left = '0px';
+      card.style.top = `${TOP_OFFSET + actionIndex * ROW_HEIGHT}px`;
+      card.setAttribute('aria-label', `${concept.id}.${action.id}, ${fn?.effect ?? 'unknown'} effect`);
+      card.append(element('div', 'node-topline'));
+      card.firstChild.append(element('span', 'node-action', action.id), element('span', `node-effect${fn?.effect === 'write' ? ' write' : ''}`, fn?.approval_required ? 'approval' : (fn?.effect ?? 'function')));
+      card.append(element('div', 'node-function', action.uses));
+      card.append(element('div', 'node-divider'));
+      const contracts = element('div', 'node-contract');
+      contracts.append(element('span', '', `in ${Object.keys(action.inputs ?? {}).length}`), element('span', '', `out ${Object.keys(action.outputs ?? {}).length}`));
+      card.append(contracts);
+      const transition = action.transitions?.[0];
+      if (transition) card.append(element('div', 'node-transition', `${transition.state}: ${transition.from} → ${transition.to}`));
+      card.addEventListener('click', () => {
+        state.selectedConcept = concept.id;
+        state.selectedAction = action.id;
+        render();
+      });
+      lane.append(card);
+    });
+    nodes.append(lane);
+    return { concept, laneIndex };
+  });
+
+  const maxActions = Math.max(1, ...state.design.concepts.map(concept => concept.actions?.length ?? 0));
+  const width = Math.max(byId('graph-scroll').clientWidth, state.design.concepts.length * LANE_WIDTH + 30);
+  const height = Math.max(byId('graph-scroll').clientHeight, TOP_OFFSET + maxActions * ROW_HEIGHT + 30);
+  canvas.style.width = `${width}px`;
+  canvas.style.height = `${height}px`;
+  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  svg.setAttribute('width', String(width));
+  svg.setAttribute('height', String(height));
+
+  const endpointCenters = new Map();
+  for (const concept of state.design.concepts) {
+    const laneIndex = lanes.find(item => item.concept.id === concept.id).laneIndex;
+    (concept.actions ?? []).forEach((action, actionIndex) => {
+      endpointCenters.set(endpointKey(concept.id, action.id), {
+        x: laneIndex * LANE_WIDTH + 18 + NODE_WIDTH / 2,
+        y: TOP_OFFSET + actionIndex * ROW_HEIGHT + NODE_HEIGHT / 2
+      });
+    });
+  }
+
+  for (const sync of state.design.synchronizations) {
+    const from = endpointCenters.get(endpointKey(sync.when.concept, sync.when.action));
+    const to = endpointCenters.get(endpointKey(sync.then.concept, sync.then.action));
+    if (!from || !to) continue;
+    const path = document.createElementNS(SVG_NS, 'path');
+    const direction = to.x >= from.x ? 1 : -1;
+    const bend = Math.max(36, Math.abs(to.x - from.x) * 0.42);
+    const d = `M ${from.x + direction * NODE_WIDTH * 0.42} ${from.y} C ${from.x + direction * bend} ${from.y}, ${to.x - direction * bend} ${to.y}, ${to.x - direction * NODE_WIDTH * 0.42} ${to.y}`;
+    path.setAttribute('d', d);
+    path.setAttribute('class', 'sync-path');
+    svg.append(path);
+  }
+}
+
+function renderDetails() {
+  const selected = selectedAction();
+  const panel = byId('details-panel');
+  const title = byId('selected-title');
+  if (!selected) {
+    title.textContent = 'Select a concept action';
+    panel.hidden = true;
+    return;
+  }
+  panel.hidden = false;
+  const { concept, action } = selected;
+  title.textContent = `${concept.id}.${action.id}`;
+  const fn = state.design.functions.find(item => item.id === action.uses);
+  const effect = fn?.effect ?? 'unknown';
+  const badge = byId('effect-badge');
+  badge.textContent = fn?.approval_required ? `${effect} · approval required` : `${effect} effect`;
   badge.classList.toggle('write', effect === 'write');
   renderFields(byId('selected-inputs'), action.inputs);
   renderFields(byId('selected-outputs'), action.outputs);
@@ -147,7 +254,6 @@ function renderNavigation() {
     connectionList.append(row);
   }
 }
-
 function renderFields(container, fields = {}) {
   container.replaceChildren();
   const entries = Object.entries(fields ?? {});
