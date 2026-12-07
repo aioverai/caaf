@@ -1,0 +1,20 @@
+name: Concept contract gate
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  concept-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Route changed paths through concept contracts
+        run: cargo run --locked -- gate examples/caaf-self.json --base "origin/${{ github.event.pull_request.base.ref }}"
+
