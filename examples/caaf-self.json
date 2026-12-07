@@ -1,0 +1,126 @@
+{
+  "schema": "caaf.design.v1",
+  "id": "caaf-self",
+  "ignored_paths": ["target/**"],
+  "functions": [
+    {
+      "id": "contribution.path-changed",
+      "inputs": {},
+      "outputs": { "path": "string" },
+      "effect": "none"
+    },
+    {
+      "id": "engine.inspect-change",
+      "inputs": { "path": "string" },
+      "outputs": { "review_note": "string" },
+      "effect": "none"
+    },
+    {
+      "id": "design.inspect-change",
+      "inputs": { "path": "string" },
+      "outputs": { "review_note": "string" },
+      "effect": "none"
+    },
+    {
+      "id": "project.inspect-change",
+      "inputs": { "path": "string" },
+      "outputs": { "review_note": "string" },
+      "effect": "none"
+    }
+  ],
+  "concepts": [
+    {
+      "id": "contribution",
+      "state": {},
+      "actions": [
+        {
+          "id": "path_changed",
+          "inputs": {},
+          "outputs": { "path": "string" },
+          "uses": "contribution.path-changed"
+        }
+      ]
+    },
+    {
+      "id": "engine",
+      "state": {},
+      "actions": [
+        {
+          "id": "inspect_change",
+          "inputs": { "path": "string" },
+          "outputs": { "review_note": "string" },
+          "uses": "engine.inspect-change",
+          "guidance": "Check that concept state, action contracts, function references, and when/then validation still agree; update the example design when observable behavior changes."
+        }
+      ]
+    },
+    {
+      "id": "design_model",
+      "state": {},
+      "actions": [
+        {
+          "id": "inspect_change",
+          "inputs": { "path": "string" },
+          "outputs": { "review_note": "string" },
+          "uses": "design.inspect-change",
+          "guidance": "Check the concept and synchronization model; keep behavior declarative with explicit when/then links and valid state transitions."
+        }
+      ]
+    },
+    {
+      "id": "project_interface",
+      "state": {},
+      "actions": [
+        {
+          "id": "inspect_change",
+          "inputs": { "path": "string" },
+          "outputs": { "review_note": "string" },
+          "uses": "project.inspect-change",
+          "guidance": "Check command behavior, dependency and build boundaries, and documented usage; update the README when the public CLI contract changes."
+        }
+      ]
+    }
+  ],
+  "synchronizations": [
+    {
+      "id": "source-change-to-engine-review",
+      "when": { "concept": "contribution", "action": "path_changed", "path": "src/**" },
+      "then": { "concept": "engine", "action": "inspect_change", "with": { "path": "$event.path" } }
+    },
+    {
+      "id": "design-change-to-design-review",
+      "when": { "concept": "contribution", "action": "path_changed", "path": "examples/**" },
+      "then": { "concept": "design_model", "action": "inspect_change", "with": { "path": "$event.path" } }
+    },
+    {
+      "id": "project-metadata-to-interface-review",
+      "when": { "concept": "contribution", "action": "path_changed", "path": "Cargo.*" },
+      "then": { "concept": "project_interface", "action": "inspect_change", "with": { "path": "$event.path" } }
+    },
+    {
+      "id": "docs-to-interface-review",
+      "when": { "concept": "contribution", "action": "path_changed", "path": "README.md" },
+      "then": { "concept": "project_interface", "action": "inspect_change", "with": { "path": "$event.path" } }
+    },
+    {
+      "id": "build-config-to-interface-review",
+      "when": { "concept": "contribution", "action": "path_changed", "path": ".cargo/**" },
+      "then": { "concept": "project_interface", "action": "inspect_change", "with": { "path": "$event.path" } }
+    },
+    {
+      "id": "ignore-rules-to-interface-review",
+      "when": { "concept": "contribution", "action": "path_changed", "path": ".gitignore" },
+      "then": { "concept": "project_interface", "action": "inspect_change", "with": { "path": "$event.path" } }
+    },
+    {
+      "id": "license-to-interface-review",
+      "when": { "concept": "contribution", "action": "path_changed", "path": "LICENSE*" },
+      "then": { "concept": "project_interface", "action": "inspect_change", "with": { "path": "$event.path" } }
+    },
+    {
+      "id": "workflow-to-interface-review",
+      "when": { "concept": "contribution", "action": "path_changed", "path": ".github/workflows/**" },
+      "then": { "concept": "project_interface", "action": "inspect_change", "with": { "path": "$event.path" } }
+    }
+  ]
+}
