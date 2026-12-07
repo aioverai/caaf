@@ -1,71 +1,53 @@
 # CaaF
 
-**Concepts as a Function: an early prototype for describing composed behavior and dogfooding a contract gate on CaaF itself.**
+**Concepts as a Function: a language-neutral model for describing and exploring composed behavior.**
 
-CaaF is currently being used to exercise its own concept contract against changes in this repository. This is dogfooding: it helps us test whether a small, explicit design can connect concepts, state, actions, functions, synchronizations, and changed file paths in a reviewable way.
+CaaF makes a domain explicit as **concepts, state, actions, function contracts, and synchronizations**. Its goal is to help developers understand how behavior is composed, validate that model, and progressively execute it through a small core with consistent semantics across languages and tools.
 
-Today, the Rust CLI validates the design JSON and can compare a Git diff with the paths and review guidance declared in that design. It can report which declared concepts are associated with changed paths and which paths have no declared mapping. It does **not** inspect arbitrary source code to prove behavioral compatibility, run project-specific checks, or generate diagnosis-specific fixes.
+For example, a commerce model can define an `Order` concept, its states and actions, a `Payment` concept, and a connection such as `when Order.submit` then `Payment.authorize`. The model shows what happens and how the concepts connect without making one implementation language the source of meaning.
 
-Other projects are not restricted from using CaaF by design, but the current prototype is not yet a general-purpose gate for them. A project would need its own CaaF design contract and path mappings; authoring, validating, and maintaining contracts for external repositories is a future capability we still need to build and document. The project maintainer remains responsible for deciding whether a change is accepted.
+## What CaaF is for
 
-## Current prototype
+- Describe domain behavior as explicit, composable concepts.
+- Validate references, function contracts, state transitions, effects, and synchronization mappings.
+- Explore behavior through deterministic execution traces as the engine grows.
+- Connect the same model to applications, programming languages, Git/CI, visual tools, or AI clients through optional adapters.
 
-- Validate a design model containing concepts, state, actions, function contracts, and synchronizations.
-- Bind declared concepts and review guidance to changed paths through path-filtered `when` / `then` synchronizations.
-- Compare a Git diff with those declarations and report mapped and unmapped paths.
-- Keep this first gate deterministic and local; it does not require an LLM.
+The core defines the model's semantics. Adapters connect those semantics to a programming language, application, or tool without redefining them. AI can help author or explain a model, but it does not silently change its meaning or replace deterministic validation.
 
-Executable contract checks, language-aware source analysis, general onboarding for other repositories, and finding-specific repair suggestions are future work.
+## Current state
 
-## Review shape
+CaaF is an early prototype. The Rust CLI currently parses and validates a JSON design and can route changed Git paths to guidance declared in the design. It does **not** yet execute domain action flows, persist concept state, bind function contracts to arbitrary application code, or provide language adapters.
 
-```text
-Git diff in CaaF
-  → changed paths
-  → declared path mappings in CaaF's design
-  → concept-grouped review guidance or unmapped-path report
-  → maintainer review
-```
+Git integration is an optional adapter and is currently used for private project dogfooding. It is not the product's purpose or a requirement for using CaaF. The [product direction](PRODUCT_DIRECTION.md) and [architecture](ARCHITECTURE.md) describe the intended core and staged path.
 
-The current gate checks declared design structure and path mappings. It does not establish arbitrary source-code behavior or prove that code is correct. File/line details can help locate changes, while the review guidance is grouped by the concepts declared in the design.
-
-## Design model
-
-- Concepts own state and observable actions.
-- Each action declares a function contract it uses.
-- Synchronizations connect one concept action to another and map event outputs to action inputs.
-- The checker reports unknown references, incompatible contracts, invalid state transitions, and unapproved write effects.
-
-The first version uses one JSON file and a small JSON type vocabulary (`string`, `number`, `boolean`). Conditional synchronization, persistence semantics, and code generation are out of scope for this slice.
-
-## Language independence
-
-The design contract is intended to be a shared boundary across languages. Rust is the initial reference implementation. Node.js and Python adapters, shared conformance examples, and MCP support for AI clients are planned; they are not implemented capabilities of this prototype. See [`ARCHITECTURE.md`](ARCHITECTURE.md) and [`spec/design-v1.md`](spec/design-v1.md).
-
-## Try it
+## Try the prototype
 
 ```sh
 cargo run -- check examples/caaf-self.json
 cargo run -- gate examples/caaf-self.json --base main
 ```
 
-Exit codes: `0` for a valid design, `1` for design errors, `2` for command or file errors.
-The `gate` command compares `<git-ref>...HEAD` against the path mappings in the supplied design; each changed path must match a path-filtered `when` synchronization or an explicit `ignored_paths` pattern. The checked-in example is CaaF's own dogfooding contract, not a ready-made contract for another repository.
+`check` validates the example model. `gate` compares `<git-ref>...HEAD` with the path mappings in the supplied design and reports mapped or unmapped paths. The checked-in example is only a dogfooding contract for this repository; it is not a ready-made model for another project.
 
-## Design
+Exit codes: `0` for a valid design / covered paths, `1` for design errors or unmapped changed paths, `2` for command or file errors.
+
+## Model shape
 
 ```text
 design = concepts + functions + synchronizations
 concept = state + actions
-action = observable inputs/outputs + state transitions + function reference
-synchronization = source action event + target action + explicit input mapping
+action = observable inputs/outputs + state transitions + function contract
+synchronization = when source action emits an event, then invoke target action with explicit mapping
 ```
 
-## Behavioral rule in the design model
+Concept coordination is expressed with `when` / `then` synchronizations and explicit state transitions. Imperative control flow belongs inside an implementation function, not in the domain model. The current JSON format supports a small primitive type vocabulary (`string`, `number`, `boolean`); conditional guards and runtime execution are not implemented yet.
 
-Domain behavior and concept coordination are declared in the design, using `when` / `then` synchronizations and explicit state transitions. Design authors do not encode domain branching as imperative `if` / `else` code. The Rust implementation may use conditionals internally to parse and validate declarations; that implementation detail is not part of the design language. This first slice supports event-triggered `when` / `then` links; conditional guards are not supported yet.
+See [`examples/caaf-self.json`](examples/caaf-self.json) for the current design format in use.
 
-See [`examples/caaf-self.json`](examples/caaf-self.json) for CaaF's self-dogfooding design.
+## Language independence
+
+Rust is the initial reference implementation. Node.js and Python bindings, shared conformance examples, execution traces, and MCP support for AI clients are planned. They are future work, not current prototype capabilities. See [`spec/design-v1.md`](spec/design-v1.md).
 
 ## License
 
