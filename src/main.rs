@@ -1,0 +1,357 @@
+use serde::Deserialize;
+use std::{collections::{BTreeMap, BTreeSet}, env, fs, process, process::Command};
+
+type Fields = BTreeMap<String, String>;
+
+#[derive(Debug, Deserialize)]
+struct Design {
+    schema: String,
+    id: String,
+    #[serde(default)]
+    functions: Vec<Function>,
+    #[serde(default)]
+    concepts: Vec<Concept>,
+    #[serde(default)]
+    synchronizations: Vec<Synchronization>,
+    #[serde(default)]
+    ignored_paths: Vec<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct Function {
+    id: String,
+    #[serde(default)]
+    inputs: Fields,
+    #[serde(default)]
+    outputs: Fields,
+    #[serde(default = "default_effect")]
+    effect: String,
+    #[serde(default)]
+    requires_approval: bool,
+}
+
+fn default_effect() -> String { "none".into() }
+
+#[derive(Debug, Deserialize)]
+struct Concept {
+    id: String,
+    #[serde(default)]
+    state: BTreeMap<String, StateField>,
+    #[serde(default)]
+    actions: Vec<Action>,
+}
+
+#[derive(Debug, Deserialize)]
+struct StateField {
+    values: Vec<String>,
+    initial: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct Action {
+    id: String,
+    #[serde(default)]
+    inputs: Fields,
+    #[serde(default)]
+    outputs: Fields,
+    uses: String,
+    #[serde(default)]
+    guidance: Option<String>,
+    #[serde(default)]
+    transitions: Vec<Transition>,
+}
+
+#[derive(Debug, Deserialize)]
+struct Transition {
+    state: String,
+    from: String,
+    to: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct Synchronization {
+    id: String,
+    when: Endpoint,
+    then: TargetEndpoint,
+}
+
+#[derive(Debug, Deserialize)]
+struct Endpoint {
+    concept: String,
+    action: String,
+    #[serde(default)]
+    path: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct TargetEndpoint {
+    concept: String,
+    action: String,
+    #[serde(default)]
+    with: BTreeMap<String, String>,
+}
+
+#[derive(Clone)]
+struct ActionRef {
+    inputs: Fields,
+    outputs: Fields,
+    guidance: Option<String>,
+}
+
+fn main() {
+    let args: Vec<String> = env::args().skip(1).collect();
+    match args.as_slice() {
+        [command, path] if command == "check" => check_command(path),
+        [command, path, flag, base] if command == "gate" && flag == "--base" => gate_command(path, base),
+        _ => {
+            eprintln!("usage:\n  caaf check <design.json>\n  caaf gate <design.json> --base <git-ref>");
+            process::exit(2);
+        }
+    }
+}
+
+fn read_design(path: &str) -> Design {
+    let raw = match fs::read_to_string(path) {
+        Ok(raw) => raw,
+        Err(error) => { eprintln!("cannot read {path}: {error}"); process::exit(2); }
+    };
+    match serde_json::from_str(&raw) {
+        Ok(design) => design,
+        Err(error) => { eprintln!("invalid design JSON: {error}"); process::exit(2); }
+    }
+}
+
+fn check_command(path: &str) {
+    let design = read_design(path);
+    let errors = lint(&design);
+    if errors.is_empty() {
+        println!("OK  {} — {} concept(s), {} function(s), {} synchronization(s)",
+            design.id, design.concepts.len(), design.functions.len(), design.synchronizations.len());
+    } else {
+        for error in &errors { println!("ERROR {error}"); }
+        println!("{} error(s)", errors.len());
+        process::exit(1);
+    }
+}
+
+fn gate_command(path: &str, base: &str) {
+    if base.starts_with('-') || base.trim().is_empty() {
+        eprintln!("invalid base ref");
+        process::exit(2);
+    }
+    let design = read_design(path);
+    let errors = lint(&design);
+    if !errors.is_empty() {
+        for error in errors { println!("ERROR {error}"); }
+        process::exit(1);
+    }
+    let changed_paths = match git_changed_paths(base) {
+        Ok(paths) => paths,
+        Err(error) => { eprintln!("cannot inspect Git diff: {error}"); process::exit(2); }
+    };
+    if changed_paths.is_empty() {
+        println!("OK  no changed paths between {base} and HEAD");
+        return;
+    }
+
+    let actions = action_index(&design);
+    let mut grouped: BTreeMap<String, Vec<(String, String, String)>> = BTreeMap::new();
+    let mut unmapped = Vec::new();
+    for changed_path in &changed_paths {
+        if design.ignored_paths.iter().any(|pattern| glob_matches(pattern, changed_path)) { continue; }
+        let mut matched = false;
+        for sync in &design.synchronizations {
+            let Some(pattern) = sync.when.path.as_deref() else { continue; };
+            if !glob_matches(pattern, changed_path) { continue; }
+            matched = true;
+            if let Some(action) = actions.get(&(sync.then.concept.clone(), sync.then.action.clone())) {
+                let guidance = action.guidance.clone().unwrap_or_else(|| "Review this action against its concept contract.".into());
+                grouped.entry(sync.then.concept.clone()).or_default().push((changed_path.clone(), sync.id.clone(), guidance));
+            }
+        }
+        if !matched { unmapped.push(changed_path.clone()); }
+    }
+
+    println!("DIFF  {} changed path(s) from {base}...HEAD", changed_paths.len());
+    for (concept, mut impacts) in grouped {
+        impacts.sort();
+        impacts.dedup();
+        println!("\nCONCEPT {concept}");
+        let mut shown_guidance = BTreeSet::new();
+        for (changed_path, sync, guidance) in impacts {
+            println!("  path: {changed_path}\n  via:  when/then '{sync}'");
+            shown_guidance.insert(guidance);
+        }
+        for guidance in shown_guidance { println!("  suggest: {guidance}"); }
+    }
+    for path in &unmapped { println!("\nUNMAPPED {path} — add a when/then path contract or explicitly ignore it"); }
+    if !unmapped.is_empty() { process::exit(1); }
+    println!("\nOK  all changed paths are covered by concept synchronizations");
+}
+
+fn git_changed_paths(base: &str) -> Result<Vec<String>, String> {
+    let range = format!("{base}...HEAD");
+    let output = Command::new("git")
+        .args(["diff", "--name-only", "--diff-filter=ACDMRTUXB", &range, "--"])
+        .output().map_err(|error| error.to_string())?;
+    if !output.status.success() {
+        return Err(String::from_utf8_lossy(&output.stderr).trim().to_string());
+    }
+    let text = String::from_utf8(output.stdout).map_err(|error| error.to_string())?;
+    let mut paths: Vec<String> = text.lines().map(|line| line.replace('\\', "/")).filter(|line| !line.is_empty()).collect();
+    paths.sort();
+    paths.dedup();
+    Ok(paths)
+}
+
+fn action_index(design: &Design) -> BTreeMap<(String, String), ActionRef> {
+    let mut actions = BTreeMap::new();
+    for concept in &design.concepts {
+        for action in &concept.actions {
+            actions.insert((concept.id.clone(), action.id.clone()), ActionRef {
+                inputs: action.inputs.clone(), outputs: action.outputs.clone(), guidance: action.guidance.clone(),
+            });
+        }
+    }
+    actions
+}
+
+fn glob_matches(pattern: &str, path: &str) -> bool {
+    fn matches(p: &[u8], s: &[u8]) -> bool {
+        if p.is_empty() { return s.is_empty(); }
+        if p[0] == b'*' {
+            let double = p.get(1) == Some(&b'*');
+            let rest = if double { &p[2..] } else { &p[1..] };
+            if matches(rest, s) { return true; }
+            return s.iter().enumerate().any(|(i, ch)| (double || *ch != b'/') && matches(rest, &s[i + 1..]));
+        }
+        if p[0] == b'?' { return !s.is_empty() && s[0] != b'/' && matches(&p[1..], &s[1..]); }
+        !s.is_empty() && p[0] == s[0] && matches(&p[1..], &s[1..])
+    }
+    matches(pattern.as_bytes(), path.as_bytes())
+}
+
+fn lint(design: &Design) -> Vec<String> {
+    let mut errors = Vec::new();
+    if design.schema != "caaf.design.v1" {
+        errors.push(format!("design: unsupported schema '{}'", design.schema));
+    }
+    if design.id.trim().is_empty() { errors.push("design: id must not be empty".into()); }
+
+    let mut functions = BTreeMap::new();
+    for function in &design.functions {
+        if functions.insert(function.id.clone(), function).is_some() {
+            errors.push(format!("function '{}': duplicate id", function.id));
+        }
+        check_fields(&format!("function '{}' inputs", function.id), &function.inputs, &mut errors);
+        check_fields(&format!("function '{}' outputs", function.id), &function.outputs, &mut errors);
+        if !["none", "read", "write"].contains(&function.effect.as_str()) {
+            errors.push(format!("function '{}': effect must be none, read, or write", function.id));
+        }
+        if function.effect == "write" && !function.requires_approval {
+            errors.push(format!("function '{}': write effect must require approval", function.id));
+        }
+    }
+
+    let mut concepts = BTreeMap::new();
+    let mut actions = BTreeMap::new();
+    for concept in &design.concepts {
+        if concepts.insert(concept.id.clone(), concept).is_some() {
+            errors.push(format!("concept '{}': duplicate id", concept.id));
+        }
+        for (name, field) in &concept.state {
+            let values: BTreeSet<_> = field.values.iter().collect();
+            if field.values.is_empty() || values.len() != field.values.len() {
+                errors.push(format!("concept '{}'.state.{}: values must be non-empty and unique", concept.id, name));
+            }
+            if !field.values.iter().any(|value| value == &field.initial) {
+                errors.push(format!("concept '{}'.state.{}: initial value '{}' is not declared", concept.id, name, field.initial));
+            }
+        }
+        for action in &concept.actions {
+            let key = (concept.id.clone(), action.id.clone());
+            if actions.insert(key, ActionRef { inputs: action.inputs.clone(), outputs: action.outputs.clone(), guidance: action.guidance.clone() }).is_some() {
+                errors.push(format!("concept '{}': duplicate action id '{}'", concept.id, action.id));
+            }
+            check_fields(&format!("action '{}.{}' inputs", concept.id, action.id), &action.inputs, &mut errors);
+            check_fields(&format!("action '{}.{}' outputs", concept.id, action.id), &action.outputs, &mut errors);
+            match functions.get(&action.uses) {
+                None => errors.push(format!("action '{}.{}': unknown function '{}'", concept.id, action.id, action.uses)),
+                Some(function) => {
+                    compare_fields(&format!("action '{}.{}' inputs", concept.id, action.id), &action.inputs, &function.inputs, &mut errors);
+                    compare_fields(&format!("action '{}.{}' outputs", concept.id, action.id), &action.outputs, &function.outputs, &mut errors);
+                }
+            }
+            for transition in &action.transitions {
+                match concept.state.get(&transition.state) {
+                    None => errors.push(format!("action '{}.{}': unknown state '{}'", concept.id, action.id, transition.state)),
+                    Some(state) => {
+                        if !state.values.contains(&transition.from) {
+                            errors.push(format!("action '{}.{}': '{}' is not a value of state '{}'", concept.id, action.id, transition.from, transition.state));
+                        }
+                        if !state.values.contains(&transition.to) {
+                            errors.push(format!("action '{}.{}': '{}' is not a value of state '{}'", concept.id, action.id, transition.to, transition.state));
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    let mut sync_ids = BTreeSet::new();
+    for sync in &design.synchronizations {
+        if !sync_ids.insert(&sync.id) { errors.push(format!("synchronization '{}': duplicate id", sync.id)); }
+        let source = actions.get(&(sync.when.concept.clone(), sync.when.action.clone()));
+        let target = actions.get(&(sync.then.concept.clone(), sync.then.action.clone()));
+        if source.is_none() {
+            errors.push(format!("synchronization '{}': unknown source action '{}.{}'", sync.id, sync.when.concept, sync.when.action));
+        }
+        if target.is_none() {
+            errors.push(format!("synchronization '{}': unknown target action '{}.{}'", sync.id, sync.then.concept, sync.then.action));
+        }
+        if let (Some(source), Some(target)) = (source, target) {
+            if let Some(pattern) = &sync.when.path {
+                if pattern.trim().is_empty() { errors.push(format!("synchronization '{}': path pattern must not be empty", sync.id)); }
+                if source.outputs.get("path").map(String::as_str) != Some("string") {
+                    errors.push(format!("synchronization '{}': path-filtered source action must emit a string 'path'", sync.id));
+                }
+            }
+            for (target_field, expression) in &sync.then.with {
+                let Some(target_type) = target.inputs.get(target_field) else {
+                    errors.push(format!("synchronization '{}': target action has no input '{}'", sync.id, target_field));
+                    continue;
+                };
+                let Some(source_field) = expression.strip_prefix("$event.") else {
+                    errors.push(format!("synchronization '{}': mapping '{}' must use a $event.<output> reference", sync.id, target_field));
+                    continue;
+                };
+                match source.outputs.get(source_field) {
+                    None => errors.push(format!("synchronization '{}': source action has no output '{}'", sync.id, source_field)),
+                    Some(source_type) if source_type != target_type => errors.push(format!("synchronization '{}': type mismatch {} ({}) → {} ({})", sync.id, source_field, source_type, target_field, target_type)),
+                    _ => {}
+                }
+            }
+            for required in target.inputs.keys() {
+                if !sync.then.with.contains_key(required) {
+                    errors.push(format!("synchronization '{}': target input '{}' is not mapped", sync.id, required));
+                }
+            }
+        }
+    }
+    errors.sort();
+    errors
+}
+
+fn check_fields(label: &str, fields: &Fields, errors: &mut Vec<String>) {
+    for (name, kind) in fields {
+        if !["string", "number", "boolean"].contains(&kind.as_str()) {
+            errors.push(format!("{label}: field '{name}' has unsupported type '{kind}'"));
+        }
+    }
+}
+
+fn compare_fields(label: &str, declared: &Fields, implementation: &Fields, errors: &mut Vec<String>) {
+    if declared != implementation {
+        errors.push(format!("{label}: action contract does not match the referenced function contract"));
+    }
+}
