@@ -1,10 +1,23 @@
 # CaaF
 
-**Concepts as a Function: a language-neutral model for describing and exploring composed behavior.**
+**CaaF makes cross-concept behavior visible and checkable before application code is wired together.**
 
-CaaF makes a domain explicit as **concepts, state, actions, function contracts, and synchronizations**. Its goal is to help developers understand how behavior is composed, validate that model, and progressively execute it through a small core with consistent semantics across languages and tools.
+In a typical domain flow, one concept's action hands data to another: `Order.submit` may lead to `Payment.authorize`. The contracts for those steps and their handoff are easy to scatter across handlers, services, and integrations. That makes it harder to see whether required inputs are mapped, types agree, state transitions are declared, or a write needs approval.
 
-For example, a commerce model can define an `Order` concept, its states and actions, a `Payment` concept, and a connection such as `when Order.submit` then `Payment.authorize`. The model shows what happens and how the concepts connect without making one implementation language the source of meaning.
+**Concepts as a Function (CaaF)** is a language-neutral model for describing that behavior as **concepts, state, actions, function contracts, and `when` / `then` synchronizations**. The Rust prototype checks that the declared model is internally consistent and previews how an event maps into the next action, without invoking application code.
+
+## Try the model
+
+With Rust/Cargo installed, run these commands from the repository root:
+
+```sh
+cargo run -- check examples/commerce.json
+cargo run -- plan examples/commerce.json Order.submit --event amount=42 --event order_id=ord-001
+```
+
+The plan shows the declared `Order.submit` → `Payment.authorize` handoff, mapped values, and the approval boundary before the write. It is a preview: no payment function runs and no state changes.
+
+The [browser explorer](#local-model-explorer) renders concepts, contracts, and connections from that same model. Change the design, and its model-derived views update without hand-coding a separate screen for each domain.
 
 ## What CaaF is for
 
