@@ -77,6 +77,10 @@ See [`examples/caaf-self.json`](examples/caaf-self.json) for the current design 
 
 Rust is the initial reference implementation. Node.js and Python bindings, shared conformance examples, execution traces, and MCP support for AI clients are planned. They are future work, not current prototype capabilities. See [`spec/design-v1.md`](spec/design-v1.md).
 
+## Contributing
+
+CaaF is an early prototype, and contributions that make its model semantics clearer, its validation more reliable, or its first-use experience simpler are especially useful. See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the local checks and contribution workflow.
+
 ## License
 
 Licensed under the Apache License, Version 2.0. See [`LICENSE`](LICENSE).

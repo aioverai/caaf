@@ -122,6 +122,11 @@
       "then": { "concept": "project_interface", "action": "inspect_change", "with": { "path": "$event.path" } }
     },
     {
+      "id": "contribution-guide-to-interface-review",
+      "when": { "concept": "contribution", "action": "path_changed", "path": "CONTRIBUTING.md" },
+      "then": { "concept": "project_interface", "action": "inspect_change", "with": { "path": "$event.path" } }
+    },
+    {
       "id": "architecture-to-interface-review",
       "when": { "concept": "contribution", "action": "path_changed", "path": "ARCHITECTURE.md" },
       "then": { "concept": "project_interface", "action": "inspect_change", "with": { "path": "$event.path" } }
