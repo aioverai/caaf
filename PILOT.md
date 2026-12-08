@@ -1,4 +1,4 @@
-# CaaF first-use pilot
+# Maintainer note: CaaF first-use pilot
 
 This short session checks whether a developer can understand how CaaF models an agent's proposed work and its human approval boundary. It does not evaluate runtime execution: `plan` previews declared behavior and never invokes application functions.
 
@@ -20,7 +20,7 @@ Ask a developer who has not helped build CaaF. Give them the repository and let 
 
 ## Message to invite a participant
 
-> Hey! I’m testing an early open-source project called CaaF. It models how domain actions connect and checks whether their declared contracts line up. Could you spend about 15 minutes trying a tiny Commerce example and tell me what is clear, confusing, or missing? No prep needed, and I’m interested in honest feedback rather than a positive review. It currently previews a flow; it does not run application code. If you’re up for it, I’ll send the repo and a few short tasks.
+> Hey! I’m working on CaaF, an open-source project exploring how an AI agent’s proposed actions can be made clear and reviewable before they affect a workspace. There’s a small example where an agent plans a change, passes its rationale, affected files, and risk to a human approval boundary, then verifies the result. Would you spend about 15 minutes exploring it and tell me what feels clear, confusing, or missing? No prep needed—I’m looking for candid feedback, not a positive review. It’s an early model and preview; it doesn’t run an agent or change files yet. If you’re interested, I’ll send the repo and a few short tasks.
 
 ## Facilitator prompts
 
