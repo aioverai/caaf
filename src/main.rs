@@ -1,10 +1,11 @@
-use serde::Deserialize;
+use caaf::runtime;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::{collections::{BTreeMap, BTreeSet, VecDeque}, env, fs, io::{self, Write}, path::Path, process, process::Command};
+use std::{collections::{BTreeMap, BTreeSet}, env, fs, io::{self, Write}, path::Path, process, process::Command};
 
 type Fields = BTreeMap<String, String>;
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 struct Design {
     schema: String,
     id: String,
@@ -18,7 +19,7 @@ struct Design {
     ignored_paths: Vec<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 struct Function {
     id: String,
     #[serde(default)]
@@ -33,7 +34,7 @@ struct Function {
 
 fn default_effect() -> String { "none".into() }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 struct Concept {
     id: String,
     #[serde(default)]
@@ -42,13 +43,13 @@ struct Concept {
     actions: Vec<Action>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 struct StateField {
     values: Vec<String>,
     initial: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 struct Action {
     id: String,
     #[serde(default)]
@@ -62,21 +63,21 @@ struct Action {
     transitions: Vec<Transition>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 struct Transition {
     state: String,
     from: String,
     to: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 struct Synchronization {
     id: String,
     when: Endpoint,
     then: TargetEndpoint,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 struct Endpoint {
     concept: String,
     action: String,
@@ -84,7 +85,7 @@ struct Endpoint {
     path: Option<String>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Serialize)]
 struct TargetEndpoint {
     concept: String,
     action: String,
@@ -368,82 +369,42 @@ fn run_command(path: &str, endpoint: &str, args: &[String]) {
         process::exit(1);
     }
 
-    println!("HARNESS {} — demo handlers only", design.id);
+    let design_value = serde_json::to_value(&design).unwrap_or_else(|error| { eprintln!("cannot prepare runtime model: {error}"); process::exit(1); });
+    let mut session = runtime::Session::start(design_value, concept, action, inputs).unwrap_or_else(|error| { eprintln!("STOP  {error}"); process::exit(1); });
+    println!("HARNESS {} — shared Rust runtime; demo handlers only", design.id);
     println!("No LLM or application code is connected. Workspace writes are simulated.");
-    let mut states = initial_states(&design);
-    let mut queue = VecDeque::from([(concept.to_string(), action.to_string(), inputs, String::from("entry"))]);
-    let mut step = 0usize;
-    while let Some((current_concept, current_action, action_inputs, cause)) = queue.pop_front() {
-        step += 1;
-        if step > 32 {
-            eprintln!("STOP  harness step limit reached (32); possible synchronization cycle");
-            process::exit(1);
-        }
-        let key = (current_concept.clone(), current_action.clone());
-        let Some(action_ref) = actions.get(&key) else {
-            eprintln!("STOP  unknown target action '{}.{}'", current_concept, current_action);
-            process::exit(1);
-        };
-        if let Err(error) = validate_runtime_values(&format!("{}.{} input", current_concept, current_action), &action_ref.inputs, &action_inputs) {
-            eprintln!("STOP  {error}");
-            process::exit(1);
-        }
-        for transition in target_transitions(&design, &current_concept, &current_action) {
-            let state_key = (current_concept.clone(), transition.state.clone());
-            let current = states.get(&state_key).map(String::as_str).unwrap_or("");
-            if current != transition.from {
-                eprintln!("STOP  {}.{} requires {}={}, current state is '{}'", current_concept, current_action, transition.state, transition.from, current);
+    loop {
+        match session.next() {
+            Ok(runtime::Signal::AwaitingApproval(invocation)) => {
+                println!("\nVALVE CLOSED — approval required before {}.{}", invocation.concept, invocation.action);
+                println!("Effect: {}", invocation.effect);
+                for field in ["summary", "affected_resources", "risk", "proposed_changes"] {
+                    if let Some(value) = invocation.inputs.get(field) { println!("{field}: {}", display_runtime_value(value)); }
+                }
+                println!("Mapped inputs: {}", serde_json::to_string(&invocation.inputs).unwrap_or_default());
+                print!("Type 'approve' to open the valve for this demo step; anything else denies: ");
+                if io::stdout().flush().is_err() { eprintln!("\nSTOP  could not display approval prompt"); process::exit(1); }
+                let mut decision = String::new();
+                let approved = io::stdin().read_line(&mut decision).is_ok() && decision.trim().eq_ignore_ascii_case("approve");
+                session.decide(approved).unwrap_or_else(|error| { eprintln!("STOP  {error}"); process::exit(1); });
+            }
+            Ok(runtime::Signal::Invoke(invocation)) => {
+                println!("\nSTEP {} — {}.{} (via {}) using {} ({})", invocation.step, invocation.concept, invocation.action, invocation.via, invocation.function, invocation.effect);
+                let outputs = demo_handler(&fixture, &invocation.function, &invocation.inputs).unwrap_or_else(|error| { eprintln!("STOP  {error}"); process::exit(1); });
+                let result = session.complete(outputs).unwrap_or_else(|error| { eprintln!("STOP  {error}"); process::exit(1); });
+                for transition in result.transitions { println!("STATE  {}.{} {}: {} → {}", transition.concept, result.invocation.action, transition.state, transition.from, transition.to); }
+                println!("EVENT  {}.{} {}", result.invocation.concept, result.invocation.action, serde_json::to_string(&result.outputs).unwrap_or_default());
+                for handoff in result.handoffs {
+                    let sync = design.synchronizations.iter().find(|sync| sync.id == handoff).expect("runtime returned a declared synchronization");
+                    println!("PIPE   {} → {}.{}", handoff, sync.then.concept, sync.then.action);
+                }
+            }
+            Ok(runtime::Signal::Denied(invocation)) => {
+                println!("\nDENIED — effect handler was not invoked for {}.{}; flow stopped", invocation.concept, invocation.action);
                 process::exit(1);
             }
-        }
-
-        if action_ref.requires_approval {
-            println!("\nVALVE CLOSED — approval required before {}.{}", current_concept, current_action);
-            println!("Effect: {}", action_ref.effect);
-            for field in ["summary", "affected_resources", "risk", "proposed_changes"] {
-                if let Some(value) = action_inputs.get(field) { println!("{field}: {}", display_runtime_value(value)); }
-            }
-            println!("Mapped inputs: {}", serde_json::to_string(&action_inputs).unwrap_or_default());
-            print!("Type 'approve' to open the valve for this demo step; anything else denies: ");
-            if io::stdout().flush().is_err() {
-                eprintln!("\nSTOP  could not display approval prompt");
-                process::exit(1);
-            }
-            let mut decision = String::new();
-            if io::stdin().read_line(&mut decision).is_err() || !decision.trim().eq_ignore_ascii_case("approve") {
-                println!("\nDENIED — effect handler was not invoked; flow stopped");
-                process::exit(1);
-            }
-            println!("APPROVED — opening valve for this action only");
-        }
-
-        println!("\nSTEP {step} — {current_concept}.{current_action} (via {cause}) using {} ({})", action_ref.uses, action_ref.effect);
-        let outputs = match demo_handler(&fixture, &action_ref.uses, &action_inputs) {
-            Ok(outputs) => outputs,
+            Ok(runtime::Signal::Completed { .. }) => break,
             Err(error) => { eprintln!("STOP  {error}"); process::exit(1); }
-        };
-        if let Err(error) = validate_runtime_values(&format!("{}.{} output", current_concept, current_action), &action_ref.outputs, &outputs) {
-            eprintln!("STOP  demo handler violated contract: {error}");
-            process::exit(1);
-        }
-        for transition in target_transitions(&design, &current_concept, &current_action) {
-            states.insert((current_concept.clone(), transition.state.clone()), transition.to.clone());
-            println!("STATE  {}.{} {}: {} → {}", current_concept, current_action, transition.state, transition.from, transition.to);
-        }
-        println!("EVENT  {}.{} {}", current_concept, current_action, serde_json::to_string(&outputs).unwrap_or_default());
-
-        for sync in &design.synchronizations {
-            if sync.when.concept != current_concept || sync.when.action != current_action { continue; }
-            if let Some(pattern) = &sync.when.path {
-                let Some(event_path) = outputs.get("path").and_then(Value::as_str) else { continue; };
-                if !glob_matches(pattern, event_path) { continue; }
-            }
-            let mapped = sync.then.with.iter().filter_map(|(field, expression)| {
-                expression.strip_prefix("$event.").and_then(|source_field| outputs.get(source_field))
-                    .map(|value| (field.clone(), value.clone()))
-            }).collect();
-            println!("PIPE   {} → {}.{}", sync.id, sync.then.concept, sync.then.action);
-            queue.push_back((sync.then.concept.clone(), sync.then.action.clone(), mapped, sync.id.clone()));
         }
     }
     println!("\nHARNESS COMPLETE — in-memory demo only; no files or external services changed");
@@ -458,30 +419,6 @@ fn parse_runtime_value(raw: &str, kind: &str) -> Result<Value, String> {
             .ok_or_else(|| format!("input must be true or false, got '{raw}'")),
         _ => Err(format!("unsupported runtime type '{kind}'")),
     }
-}
-
-fn validate_runtime_values(label: &str, contract: &Fields, values: &BTreeMap<String, Value>) -> Result<(), String> {
-    for (name, kind) in contract {
-        let Some(value) = values.get(name) else { return Err(format!("{label} is missing '{name}'")); };
-        let matches = match kind.as_str() {
-            "string" => value.is_string(), "number" => value.is_number(), "boolean" => value.is_boolean(), _ => false,
-        };
-        if !matches { return Err(format!("{label} '{name}' must be {kind}")); }
-    }
-    if let Some(extra) = values.keys().find(|name| !contract.contains_key(*name)) {
-        return Err(format!("{label} contains undeclared field '{extra}'"));
-    }
-    Ok(())
-}
-
-fn initial_states(design: &Design) -> BTreeMap<(String, String), String> {
-    let mut values = BTreeMap::new();
-    for concept in &design.concepts {
-        for (name, field) in &concept.state {
-            values.insert((concept.id.clone(), name.clone()), field.initial.clone());
-        }
-    }
-    values
 }
 
 fn read_demo_fixture(path: &Path) -> DemoFixture {

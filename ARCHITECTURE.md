@@ -41,9 +41,11 @@ These questions guide judgment rather than impose a rigid checklist. For example
 
 Adapter transport is not frozen. Keep boundaries narrow and prove what crosses them with one real adapter and shared examples before standardizing a transport.
 
+The proposed runtime API boundary and staged Rust/WASM implementation are recorded in [`spec/runtime-v1.md`](spec/runtime-v1.md). It remains a draft until the CLI and browser both execute through the shared core.
+
 ## Current prototype
 
-The Rust CLI parses and validates the design model, previews a source event's direct `when` / `then` calls, offers a Git path gate for dogfooding, and has an experimental `run` harness. That harness traverses the agent-workspace example using `examples/agent-workspace.demo.json`, keeps concept state in memory for one run, and pauses at the declared approval boundary. The browser explorer reads the same fixture but interprets it independently. Neither demo invokes application functions, calls an LLM, writes files, or persists state. The fixture is shared sample data, not a portable invocation protocol. Portable runtime semantics, real application bindings, persistence, and language bindings remain future work.
+The Rust CLI parses and validates the design model, previews a source event's direct `when` / `then` calls, offers a Git path gate for dogfooding, and delegates `run` orchestration to the exported `src/runtime.rs` library API. That core keeps concept state in memory, matches synchronizations, validates mapped events, and pauses before approved effects. The CLI supplies the simulated handler and terminal approval prompt. The browser still interprets the same handler fixture independently; moving it onto the Rust core through WASM is the next step. Neither demo calls an LLM or application code, writes files, or persists state.
 
 ## Dogfooding
 

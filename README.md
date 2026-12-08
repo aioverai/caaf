@@ -10,7 +10,7 @@ When an agent acts across tools and domain boundaries, people need to understand
 
 CaaF builds on the established concept-design and synchronization line of work, including Eagon Meng and Daniel Jackson's [“What You See Is What It Does”](https://arxiv.org/abs/2508.14511). CaaF does not claim to originate concept design or synchronization-based composition.
 
-This repository explores a small Rust implementation with a JSON design model, static contract checks, event-plan previews, and an experimental demo harness. The harness uses only fixed, simulated handlers: it does not call an LLM or application code, write files, or persist state. CaaF does **not** inspect application source or prove that a running application follows the model; real application adapters and portable runtime semantics are not implemented. The [MIT sync-engine](https://github.com/mit-sdg/sync-engine) is related work with a more complete TypeScript engine and design-to-implementation checks. CaaF's distinct user value is still a hypothesis to validate, not an established advantage.
+This repository explores a small Rust implementation with a JSON design model, static contract checks, event-plan previews, and an experimental demo harness. The CLI now delegates flow orchestration to an exported Rust library runtime; the browser has not yet been moved onto that core. The harness uses only fixed, simulated handlers: it does not call an LLM or application code, write files, or persist state. CaaF does **not** inspect application source or prove that a running application follows the model; WebAssembly/browser bindings and real application adapters are not implemented. The [MIT sync-engine](https://github.com/mit-sdg/sync-engine) is related work with a more complete TypeScript engine and design-to-implementation checks. CaaF's distinct user value is still a hypothesis to validate, not an established advantage.
 
 ## Try the model
 
@@ -29,7 +29,7 @@ The `plan` commands preview declared handoffs. `run` sends the task through the 
 
 In the plumbing metaphor, synchronizations are pipes, the harness carries typed events and state through registered handlers, and the approval prompt is a valve for effects. This first valve is an interactive demo gate; durable, tamper-resistant approval is future work.
 
-The [browser explorer](#local-model-explorer) renders concepts, contracts, and connections from that same model. Its local run panel traverses the included agent flow using the same `examples/agent-workspace.demo.json` handler fixture as the Rust CLI and pauses at the approval gate. The browser and CLI interpret that fixture independently; it is shared demo data, not a runtime protocol.
+The [browser explorer](#local-model-explorer) renders concepts, contracts, and connections from that same model. Its local run panel traverses the included agent flow using the same `examples/agent-workspace.demo.json` handler fixture as the Rust CLI and pauses at the approval gate. The CLI uses the exported Rust runtime; the browser still has a separate interpreter. Moving it onto the Rust core through WebAssembly is the next runtime step, described in [`spec/runtime-v1.md`](spec/runtime-v1.md).
 
 ## What CaaF is for
 
@@ -44,7 +44,7 @@ The core defines the model's semantics. Adapters connect those semantics to a pr
 
 ## Current state
 
-CaaF is an early prototype. The Rust CLI parses and validates a JSON design, previews a direct `when` / `then` handoff, and can route changed Git paths to guidance declared in the design. An experimental `run` harness can traverse a composed flow using a small fixed set of simulated handlers and stop at an interactive approval boundary. It does not run arbitrary functions, call an agent, change files, or persist state. Portable runtime semantics, application bindings, and language adapters are not implemented.
+CaaF is an early prototype. The Rust CLI parses and validates a JSON design, previews a direct `when` / `then` handoff, routes changed Git paths to declared guidance, and delegates demo-flow orchestration to the exported Rust runtime library. The browser still uses its own demo interpreter. Both harnesses use simulated handlers and stop at an interactive approval boundary; they do not run arbitrary functions, call an agent, change files, or persist state. Browser/WASM bindings and real application adapters are not implemented.
 
 Git integration is an optional adapter and is currently used for private project dogfooding. It is not the product's purpose or a requirement for using CaaF. The [product direction](PRODUCT_DIRECTION.md) and [architecture](ARCHITECTURE.md) describe the intended core and staged path.
 
