@@ -1,0 +1,51 @@
+{
+  "schema": "caaf.demo.handlers.v1",
+  "design": "agent-workspace-change",
+  "entry": {
+    "concept": "Task",
+    "action": "submit",
+    "inputs": {
+      "instruction": "prepare-release",
+      "workspace_id": "repo-1"
+    }
+  },
+  "handlers": {
+    "task.submit": {
+      "outputs": {
+        "task_id": "task-demo-001",
+        "instruction": "{{input.instruction}}",
+        "workspace_id": "{{input.workspace_id}}"
+      }
+    },
+    "agent.plan": {
+      "outputs": {
+        "task_id": "{{input.task_id}}",
+        "workspace_id": "{{input.workspace_id}}",
+        "plan_id": "plan-demo-001",
+        "summary": "Plan for: {{input.instruction}}",
+        "affected_resources": "README.md",
+        "proposed_changes": "Demonstration change: review README.md.",
+        "risk": "low (simulated demo)"
+      }
+    },
+    "workspace.apply": {
+      "notice": "Simulating a workspace change; no file will be written.",
+      "outputs": {
+        "task_id": "{{input.task_id}}",
+        "workspace_id": "{{input.workspace_id}}",
+        "change_id": "change-demo-001"
+      }
+    },
+    "agent.verify": {
+      "outputs": {
+        "task_id": "{{input.task_id}}",
+        "verification_result": "passed (simulated demo)"
+      }
+    },
+    "task.complete": {
+      "outputs": {
+        "status": "complete (simulated demo)"
+      }
+    }
+  }
+}

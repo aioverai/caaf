@@ -1,6 +1,6 @@
 use serde::Deserialize;
-use serde_json::{json, Value};
-use std::{collections::{BTreeMap, BTreeSet, VecDeque}, env, fs, io::{self, Write}, process, process::Command};
+use serde_json::Value;
+use std::{collections::{BTreeMap, BTreeSet, VecDeque}, env, fs, io::{self, Write}, path::Path, process, process::Command};
 
 type Fields = BTreeMap<String, String>;
 
@@ -100,6 +100,28 @@ struct ActionRef {
     uses: String,
     effect: String,
     requires_approval: bool,
+}
+
+#[derive(Debug, Deserialize)]
+struct DemoFixture {
+    schema: String,
+    design: String,
+    entry: DemoEntry,
+    handlers: BTreeMap<String, DemoHandler>,
+}
+
+#[derive(Debug, Deserialize)]
+struct DemoEntry {
+    concept: String,
+    action: String,
+    inputs: BTreeMap<String, Value>,
+}
+
+#[derive(Debug, Deserialize)]
+struct DemoHandler {
+    #[serde(default)]
+    notice: Option<String>,
+    outputs: BTreeMap<String, Value>,
 }
 
 fn main() {
@@ -295,6 +317,12 @@ fn run_command(path: &str, endpoint: &str, args: &[String]) {
         eprintln!("run currently supports only the agent-workspace-change demo model");
         process::exit(1);
     }
+    let fixture_path = Path::new(path).with_file_name("agent-workspace.demo.json");
+    let fixture = read_demo_fixture(&fixture_path);
+    if fixture.schema != "caaf.demo.handlers.v1" || fixture.design != design.id {
+        eprintln!("demo fixture schema/design does not match '{}'; refusing to run", design.id);
+        process::exit(1);
+    }
     let Some((concept, action)) = endpoint.split_once('.') else {
         eprintln!("invalid action '{endpoint}'; expected Concept.action");
         process::exit(2);
@@ -306,7 +334,7 @@ fn run_command(path: &str, endpoint: &str, args: &[String]) {
         process::exit(1);
     };
 
-    let mut inputs = BTreeMap::new();
+    let mut provided = BTreeMap::new();
     let mut index = 0;
     while index < args.len() {
         if args[index] != "--input" || index + 1 >= args.len() {
@@ -317,7 +345,7 @@ fn run_command(path: &str, endpoint: &str, args: &[String]) {
             eprintln!("invalid input '{}'; expected key=value", args[index + 1]);
             process::exit(2);
         };
-        if inputs.contains_key(name) {
+        if provided.contains_key(name) {
             eprintln!("duplicate input '{name}'");
             process::exit(2);
         }
@@ -326,11 +354,14 @@ fn run_command(path: &str, endpoint: &str, args: &[String]) {
             process::exit(1);
         };
         match parse_runtime_value(raw_value, kind) {
-            Ok(value) => { inputs.insert(name.to_string(), value); }
+            Ok(value) => { provided.insert(name.to_string(), value); }
             Err(error) => { eprintln!("{error}"); process::exit(1); }
         }
         index += 2;
     }
+    let default_endpoint = format!("{}.{}", fixture.entry.concept, fixture.entry.action);
+    let mut inputs = if endpoint == default_endpoint { fixture.entry.inputs.clone() } else { BTreeMap::new() };
+    inputs.extend(provided);
     if inputs.len() != start.inputs.len() {
         let missing: Vec<_> = start.inputs.keys().filter(|name| !inputs.contains_key(*name)).cloned().collect();
         eprintln!("action '{endpoint}' is missing input(s): {}", missing.join(", "));
@@ -387,7 +418,7 @@ fn run_command(path: &str, endpoint: &str, args: &[String]) {
         }
 
         println!("\nSTEP {step} — {current_concept}.{current_action} (via {cause}) using {} ({})", action_ref.uses, action_ref.effect);
-        let outputs = match demo_handler(&action_ref.uses, &action_inputs) {
+        let outputs = match demo_handler(&fixture, &action_ref.uses, &action_inputs) {
             Ok(outputs) => outputs,
             Err(error) => { eprintln!("STOP  {error}"); process::exit(1); }
         };
@@ -453,22 +484,50 @@ fn initial_states(design: &Design) -> BTreeMap<(String, String), String> {
     values
 }
 
-fn demo_handler(function: &str, input: &BTreeMap<String, Value>) -> Result<BTreeMap<String, Value>, String> {
-    let text = |name: &str| input.get(name).and_then(Value::as_str).map(str::to_string)
-        .ok_or_else(|| format!("demo handler '{function}' needs string input '{name}'"));
-    let output = match function {
-        "task.submit" => json!({"task_id":"task-demo-001", "instruction":text("instruction")?, "workspace_id":text("workspace_id")?}),
-        "agent.plan" => json!({"task_id":text("task_id")?, "workspace_id":text("workspace_id")?, "plan_id":"plan-demo-001", "summary":format!("Plan for: {}", text("instruction")?), "affected_resources":"README.md", "proposed_changes":"Demonstration change: review README.md.", "risk":"low (simulated demo)"}),
-        "workspace.apply" => {
-            println!("DEMO ADAPTER — simulating a workspace change; no file will be written");
-            json!({"task_id":text("task_id")?, "workspace_id":text("workspace_id")?, "change_id":"change-demo-001"})
-        }
-        "agent.verify" => json!({"task_id":text("task_id")?, "verification_result":"passed (simulated demo)"}),
-        "task.complete" => json!({"status":"complete (simulated demo)"}),
-        _ => return Err(format!("no handler is registered for function '{function}'; demo harness fails closed")),
+fn read_demo_fixture(path: &Path) -> DemoFixture {
+    let raw = match fs::read_to_string(path) {
+        Ok(raw) => raw,
+        Err(error) => { eprintln!("cannot read demo fixture {}: {error}", path.display()); process::exit(2); }
     };
-    output.as_object().map(|object| object.iter().map(|(key, value)| (key.clone(), value.clone())).collect())
-        .ok_or_else(|| format!("demo handler '{function}' returned a non-object"))
+    match serde_json::from_str(&raw) {
+        Ok(fixture) => fixture,
+        Err(error) => { eprintln!("invalid demo fixture JSON: {error}"); process::exit(2); }
+    }
+}
+
+fn demo_handler(fixture: &DemoFixture, function: &str, input: &BTreeMap<String, Value>) -> Result<BTreeMap<String, Value>, String> {
+    let Some(handler) = fixture.handlers.get(function) else {
+        return Err(format!("no handler is registered for function '{function}'; demo harness fails closed"));
+    };
+    if let Some(notice) = &handler.notice { println!("DEMO ADAPTER — {notice}"); }
+    handler.outputs.iter().map(|(name, value)| {
+        expand_demo_value(value, input).map(|value| (name.clone(), value))
+    }).collect()
+}
+
+fn expand_demo_value(value: &Value, input: &BTreeMap<String, Value>) -> Result<Value, String> {
+    match value {
+        Value::String(template) => {
+            let mut expanded = String::new();
+            let mut remaining = template.as_str();
+            while let Some(start) = remaining.find("{{input.") {
+                expanded.push_str(&remaining[..start]);
+                let token = &remaining[start + 8..];
+                let Some(end) = token.find("}}") else { return Err("unterminated demo input template".into()); };
+                let name = &token[..end];
+                let Some(value) = input.get(name) else { return Err(format!("demo template references missing input '{name}'")); };
+                expanded.push_str(&display_runtime_value(value));
+                remaining = &token[end + 2..];
+            }
+            expanded.push_str(remaining);
+            Ok(Value::String(expanded))
+        }
+        Value::Array(items) => items.iter().map(|item| expand_demo_value(item, input)).collect::<Result<Vec<_>, _>>().map(Value::Array),
+        Value::Object(fields) => fields.iter().map(|(name, value)| {
+            expand_demo_value(value, input).map(|value| (name.clone(), value))
+        }).collect::<Result<serde_json::Map<_, _>, _>>().map(Value::Object),
+        other => Ok(other.clone()),
+    }
 }
 
 fn display_runtime_value(value: &Value) -> String {

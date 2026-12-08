@@ -1,5 +1,5 @@
 const byId = (id) => document.getElementById(id);
-const state = { design: null, selectedConcept: null, selectedAction: null, toastTimer: null, runtimeEntry: null, runtimeRun: null };
+const state = { design: null, demo: null, selectedConcept: null, selectedAction: null, toastTimer: null, runtimeEntry: null, runtimeRun: null };
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const LANE_WIDTH = 300;
 const NODE_WIDTH = 225;
@@ -58,7 +58,7 @@ function announce(message) {
   state.toastTimer = setTimeout(() => toast.classList.remove('visible'), 2700);
 }
 
-function setModel(design, label) {
+function setModel(design, label, demo = null) {
   const errors = inspectShape(design);
   if (errors.length) {
     announce(errors[0]);
@@ -66,6 +66,7 @@ function setModel(design, label) {
     return false;
   }
   state.design = design;
+  state.demo = demo;
   state.runtimeEntry = null;
   state.runtimeRun = null;
   state.selectedConcept = design.concepts[0]?.id ?? null;
@@ -302,7 +303,7 @@ function runtimeAction(endpoint) {
 }
 
 function demoHandlerFor(functionId) {
-  const handlers = window.CaafDemoHandlers ?? {};
+  const handlers = state.demo?.handlers ?? {};
   return Object.prototype.hasOwnProperty.call(handlers, functionId) ? handlers[functionId] : null;
 }
 
@@ -310,7 +311,7 @@ function renderRuntimeDemo() {
   const panel = byId('runtime-demo');
   const entry = byId('runtime-entry');
   const available = (state.design?.concepts ?? []).flatMap(concept =>
-    (concept.actions ?? []).filter(action => typeof demoHandlerFor(action.uses) === 'function')
+    (concept.actions ?? []).filter(action => isRecord(demoHandlerFor(action.uses)) && isRecord(demoHandlerFor(action.uses).outputs))
       .map(action => ({ endpoint: `${concept.id}.${action.id}`, action })));
   panel.hidden = !available.length;
   entry.replaceChildren();
@@ -324,10 +325,12 @@ function renderRuntimeDemo() {
     option.selected = item.endpoint === selected.endpoint;
     entry.append(option);
   }
-  renderRuntimeInputs(selected.action.inputs ?? {});
+  const fixtureEntry = state.demo?.entry;
+  const defaults = fixtureEntry && `${fixtureEntry.concept}.${fixtureEntry.action}` === selected.endpoint ? fixtureEntry.inputs : {};
+  renderRuntimeInputs(selected.action.inputs ?? {}, defaults);
 }
 
-function renderRuntimeInputs(inputs = {}) {
+function renderRuntimeInputs(inputs = {}, defaults = {}) {
   const container = byId('runtime-input-fields');
   container.replaceChildren();
   for (const [name, type] of Object.entries(inputs)) {
@@ -343,11 +346,22 @@ function renderRuntimeInputs(inputs = {}) {
       input.placeholder = type === 'number' ? '42' : 'example';
     }
     input.name = name;
+    if (Object.prototype.hasOwnProperty.call(defaults, name)) input.value = String(defaults[name]);
     input.required = true;
     label.append(input);
     container.append(label);
   }
   if (!Object.keys(inputs).length) container.append(element('span', 'no-fields', 'This action has no inputs.'));
+}
+
+function expandDemoValue(value, inputs) {
+  if (typeof value === 'string') return value.replace(/\{\{input\.([^}]+)\}\}/g, (match, name) => {
+    if (!Object.prototype.hasOwnProperty.call(inputs, name)) throw new Error(`Missing input '${name}'`);
+    return typeof inputs[name] === 'string' ? inputs[name] : JSON.stringify(inputs[name]);
+  });
+  if (Array.isArray(value)) return value.map(item => expandDemoValue(item, inputs));
+  if (isRecord(value)) return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, expandDemoValue(item, inputs)]));
+  return value;
 }
 
 function collectRuntimeInputs(form, contract = {}) {
@@ -449,7 +463,7 @@ function advanceRuntime(run) {
     const source = runtimeAction(`${item.concept}.${item.action}`);
     const fn = run.design.functions.find(candidate => candidate.id === source?.action.uses);
     const handler = fn ? demoHandlerFor(fn.id) : null;
-    if (!source || !fn || typeof handler !== 'function') {
+    if (!source || !fn || !isRecord(handler) || !isRecord(handler.outputs)) {
       return stopRuntime(run, `No demo handler is registered for ${item.concept}.${item.action}.`);
     }
     if (!matchesRuntimeContract(source.action.inputs, item.inputs) || !matchesRuntimeContract(fn.inputs, item.inputs)) {
@@ -473,12 +487,13 @@ function advanceRuntime(run) {
     }
 
     let outputs;
-    try { outputs = handler(item.inputs); }
+    try { outputs = Object.fromEntries(Object.entries(handler.outputs).map(([name, value]) => [name, expandDemoValue(value, item.inputs)])); }
     catch (error) { return stopRuntime(run, `Demo handler failed: ${error.message}`); }
     if (!matchesRuntimeContract(source.action.outputs, outputs) || !matchesRuntimeContract(fn.outputs, outputs)) {
       return stopRuntime(run, `Output contract mismatch from ${fn.id}.`);
     }
     appendRuntimeLine(run, `STEP ${run.steps}`, `${item.concept}.${item.action} via ${item.via} · ${fn.effect}`);
+    if (handler.notice) appendRuntimeLine(run, 'DEMO', handler.notice);
     for (const transition of source.action.transitions ?? []) {
       run.states[`${item.concept}.${transition.state}`] = transition.to;
       appendRuntimeLine(run, 'STATE', `${item.concept}.${item.action} ${transition.state}: ${transition.from} → ${transition.to}`);
@@ -602,7 +617,8 @@ async function loadExample(name) {
     const response = await fetch(`/examples/${filenames[name]}`);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const design = await response.json();
-    setModel(design, `examples/${filenames[name]}`);
+    const demo = name === 'agent-workspace' ? await (await fetch('/examples/agent-workspace.demo.json')).json() : null;
+    setModel(design, `examples/${filenames[name]}`, demo);
   } catch (error) {
     announce('Could not load the example. Start the local server from the repository root.');
     setStatus(`Example unavailable · ${error.message}`, true);
@@ -615,7 +631,9 @@ byId('runtime-form').addEventListener('submit', startRuntime);
 byId('runtime-entry').addEventListener('change', event => {
   state.runtimeEntry = event.target.value;
   const selected = runtimeAction(state.runtimeEntry);
-  renderRuntimeInputs(selected?.action.inputs ?? {});
+  const fixtureEntry = state.demo?.entry;
+  const defaults = fixtureEntry && `${fixtureEntry.concept}.${fixtureEntry.action}` === event.target.value ? fixtureEntry.inputs : {};
+  renderRuntimeInputs(selected?.action.inputs ?? {}, defaults);
 });
 byId('load-first-example').addEventListener('click', () => {
   byId('example-select').value = 'agent-workspace';

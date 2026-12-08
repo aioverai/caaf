@@ -43,7 +43,7 @@ Adapter transport is not frozen. Keep boundaries narrow and prove what crosses t
 
 ## Current prototype
 
-The Rust CLI parses and validates the design model, previews a source event's direct `when` / `then` calls, offers a Git path gate for dogfooding, and has an experimental `run` harness. That harness traverses the agent-workspace example with a fixed set of simulated handlers, keeps concept state in memory for one run, and pauses at the declared approval boundary. The browser explorer has a separate in-memory demo adapter with the same allow-listed sample handlers. Neither demo invokes application functions, calls an LLM, writes files, or persists state. The two demo adapters do not yet share an invocation protocol. Portable runtime semantics, real application bindings, persistence, and language bindings remain future work.
+The Rust CLI parses and validates the design model, previews a source event's direct `when` / `then` calls, offers a Git path gate for dogfooding, and has an experimental `run` harness. That harness traverses the agent-workspace example using `examples/agent-workspace.demo.json`, keeps concept state in memory for one run, and pauses at the declared approval boundary. The browser explorer reads the same fixture but interprets it independently. Neither demo invokes application functions, calls an LLM, writes files, or persists state. The fixture is shared sample data, not a portable invocation protocol. Portable runtime semantics, real application bindings, persistence, and language bindings remain future work.
 
 ## Dogfooding
 

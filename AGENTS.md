@@ -5,11 +5,11 @@ Before changing the project, read `README.md`, `PRODUCT_DIRECTION.md`, `ARCHITEC
 ## Project principles
 
 - Keep the core deterministic, small, and language-neutral. Rust is the current reference implementation; adapters must preserve the model's semantics.
-- Treat the JSON design as the source for concepts, actions, contracts, synchronizations, and model-derived UI. Do not hard-code example-specific concepts or fields into the browser interface. Keep demo function implementations in the explicit handler registry, separate from rendering and composition logic.
+- Treat the JSON design as the source for concepts, actions, contracts, synchronizations, and model-derived UI. Do not hard-code example-specific concepts or fields into the browser interface. Keep demo handler data in `examples/agent-workspace.demo.json`, separate from rendering and composition logic.
 - Keep concepts meaningful and few. Fields remain data, actions remain behavior, and implementation details do not become concepts without a distinct responsibility or invariant.
 - Express domain coordination through declared `when` / `then` synchronizations. Ordinary implementation code may use normal control flow internally.
 - Keep effects and approval boundaries explicit. A `write` function must require approval under the current schema.
-- Be precise about current capabilities: `check` validates a model; `plan` previews a direct declared handoff; CLI `run` and the browser panel traverse only fixed simulated demo handlers and ask for approval before the simulated write step. They do not call an LLM or application code, modify a workspace, or persist state. The two demos are not a shared runtime protocol.
+- Be precise about current capabilities: `check` validates a model; `plan` previews a direct declared handoff; CLI `run` and the browser panel traverse only fixture-defined simulated demo handlers and ask for approval before the simulated write step. They do not call an LLM or application code, modify a workspace, or persist state. They share fixture data, not a runtime protocol.
 - Do not describe the demo harness as a portable runtime or claim real LLM/application bindings. Update these limits when capabilities change.
 
 ## When changing the model

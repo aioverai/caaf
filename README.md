@@ -29,7 +29,7 @@ The `plan` commands preview declared handoffs. `run` sends the task through the 
 
 In the plumbing metaphor, synchronizations are pipes, the harness carries typed events and state through registered handlers, and the approval prompt is a valve for effects. This first valve is an interactive demo gate; durable, tamper-resistant approval is future work.
 
-The [browser explorer](#local-model-explorer) renders concepts, contracts, and connections from that same model. Its local run panel can also traverse the included agent flow with browser-side simulated handlers and an approval gate; it does not modify files. The browser and Rust demos are separate adapters, not yet backed by a shared runtime protocol.
+The [browser explorer](#local-model-explorer) renders concepts, contracts, and connections from that same model. Its local run panel traverses the included agent flow using the same `examples/agent-workspace.demo.json` handler fixture as the Rust CLI and pauses at the approval gate. The browser and CLI interpret that fixture independently; it is shared demo data, not a runtime protocol.
 
 ## What CaaF is for
 
@@ -62,7 +62,7 @@ cargo run -- plan examples/commerce.json Order.submit --event amount=42 --event 
 
 ## Local model explorer
 
-The browser explorer draws concepts, actions, state transitions, and `when` / `then` connections directly from a CaaF JSON design. It can load the included examples or a local JSON file. For actions with an included demo handler, **Run the composed flow** walks the model in browser memory and pauses before an approved write. The browser-side handler only simulates the workspace change; no files or external services are touched. The browser checks the model's basic shape; `cargo run -- check <design.json>` remains the full contract validator.
+The browser explorer draws concepts, actions, state transitions, and `when` / `then` connections directly from a CaaF JSON design. It can load the included examples or a local JSON file. For actions with an included demo handler, **Run the composed flow** walks the model in browser memory and pauses before an approved write. The shared handler fixture only simulates the workspace change; no files or external services are touched. The browser checks the model's basic shape; `cargo run -- check <design.json>` remains the full contract validator.
 
 From the repository root, start the static local server:
 
