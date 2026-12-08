@@ -451,8 +451,12 @@ fn openrouter_plan(input: &BTreeMap<String, Value>) -> Result<BTreeMap<String, V
         .header("X-Title", "CaaF")
         .send_json(&request)
         .map_err(|error| match error {
-            ureq::Error::StatusCode(code) => format!("OpenRouter request failed with HTTP status {code}"),
-            _ => "OpenRouter request failed; check network connectivity and endpoint settings".into(),
+            ureq::Error::StatusCode(code) => format!("OpenRouter returned HTTP {code}; check the key, model, and provider response"),
+            ureq::Error::HostNotFound => "OpenRouter host could not be resolved; check DNS/network access".into(),
+            ureq::Error::Io(ref io_error) => format!("OpenRouter network I/O failed: {}", io_error.kind()),
+            ureq::Error::Timeout(_) => "OpenRouter request timed out".into(),
+            ureq::Error::Tls(_) | ureq::Error::NativeTls(_) => "OpenRouter TLS negotiation failed".into(),
+            _ => format!("OpenRouter request failed: {error}"),
         })?
         .body_mut()
         .read_json::<Value>()
