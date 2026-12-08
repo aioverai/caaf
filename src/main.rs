@@ -126,6 +126,11 @@ struct DemoHandler {
 }
 
 fn main() {
+    if let Err(error) = dotenvy::dotenv() {
+        if error.not_found() == false {
+            eprintln!("warning: could not read .env: {error}");
+        }
+    }
     let args: Vec<String> = env::args().skip(1).collect();
     match args.as_slice() {
         [command, path] if command == "check" => check_command(path),
@@ -371,8 +376,8 @@ fn run_command(path: &str, endpoint: &str, args: &[String]) {
 
     let design_value = serde_json::to_value(&design).unwrap_or_else(|error| { eprintln!("cannot prepare runtime model: {error}"); process::exit(1); });
     let mut session = runtime::Session::start(design_value, concept, action, inputs).unwrap_or_else(|error| { eprintln!("STOP  {error}"); process::exit(1); });
-    println!("HARNESS {} — shared Rust runtime; demo handlers only", design.id);
-    println!("No LLM or application code is connected. Workspace writes are simulated.");
+    println!("HARNESS {} — shared Rust runtime", design.id);
+    println!("Workspace writes remain simulated and require interactive approval.");
     loop {
         match session.next() {
             Ok(runtime::Signal::AwaitingApproval(invocation)) => {
@@ -390,7 +395,11 @@ fn run_command(path: &str, endpoint: &str, args: &[String]) {
             }
             Ok(runtime::Signal::Invoke(invocation)) => {
                 println!("\nSTEP {} — {}.{} (via {}) using {} ({})", invocation.step, invocation.concept, invocation.action, invocation.via, invocation.function, invocation.effect);
-                let outputs = demo_handler(&fixture, &invocation.function, &invocation.inputs).unwrap_or_else(|error| { eprintln!("STOP  {error}"); process::exit(1); });
+                let outputs = if invocation.function == "agent.plan" && llm_mode() == "openrouter" {
+                    openrouter_plan(&invocation.inputs).unwrap_or_else(|error| { eprintln!("STOP  {error}"); process::exit(1); })
+                } else {
+                    demo_handler(&fixture, &invocation.function, &invocation.inputs).unwrap_or_else(|error| { eprintln!("STOP  {error}"); process::exit(1); })
+                };
                 let result = session.complete(outputs).unwrap_or_else(|error| { eprintln!("STOP  {error}"); process::exit(1); });
                 for transition in result.transitions { println!("STATE  {}.{} {}: {} → {}", transition.concept, result.invocation.action, transition.state, transition.from, transition.to); }
                 println!("EVENT  {}.{} {}", result.invocation.concept, result.invocation.action, serde_json::to_string(&result.outputs).unwrap_or_default());
@@ -407,7 +416,62 @@ fn run_command(path: &str, endpoint: &str, args: &[String]) {
             Err(error) => { eprintln!("STOP  {error}"); process::exit(1); }
         }
     }
-    println!("\nHARNESS COMPLETE — in-memory demo only; no files or external services changed");
+    println!("\nHARNESS COMPLETE — in-memory run; workspace changes were simulated");
+}
+
+fn llm_mode() -> String {
+    env::var("CAAF_LLM_MODE").unwrap_or_else(|_| "fixture".into()).trim().to_ascii_lowercase()
+}
+
+fn openrouter_plan(input: &BTreeMap<String, Value>) -> Result<BTreeMap<String, Value>, String> {
+    let api_key = env::var("OPENROUTER_API_KEY").map_err(|_| "CAAF_LLM_MODE=openrouter requires OPENROUTER_API_KEY in the local environment".to_string())?;
+    if api_key.trim().is_empty() {
+        return Err("OPENROUTER_API_KEY is empty; set it in your local .env file".into());
+    }
+    let model = env::var("CAAF_LLM_MODEL").unwrap_or_else(|_| "openrouter/free".into());
+    let base_url = env::var("CAAF_LLM_BASE_URL").unwrap_or_else(|_| "https://openrouter.ai/api/v1".into());
+    let url = format!("{}/chat/completions", base_url.trim_end_matches('/'));
+    let instruction = input.get("instruction").and_then(Value::as_str).ok_or("Agent.plan is missing string input 'instruction'")?;
+    let workspace_id = input.get("workspace_id").and_then(Value::as_str).ok_or("Agent.plan is missing string input 'workspace_id'")?;
+    let task_id = input.get("task_id").cloned().ok_or("Agent.plan is missing input 'task_id'")?;
+
+    let request = serde_json::json!({
+        "model": model,
+        "temperature": 0.2,
+        "max_tokens": 700,
+        "messages": [
+            { "role": "system", "content": "Create a cautious, reviewable plan for a coding agent. You do not have tools and must not claim to have changed files. Return only a JSON object with string fields: summary, affected_resources, proposed_changes, risk. affected_resources should be a short path or list of paths. risk should be low, medium, or high with a brief reason. Keep the proposed changes concise." },
+            { "role": "user", "content": format!("Workspace: {workspace_id}\nTask: {instruction}\nProduce a proposed plan only.") }
+        ]
+    });
+    let response = ureq::post(&url)
+        .header("Authorization", &format!("Bearer {}", api_key.trim()))
+        .header("Content-Type", "application/json")
+        .header("HTTP-Referer", "https://github.com/aioverai/caaf")
+        .header("X-Title", "CaaF")
+        .send_json(&request)
+        .map_err(|error| match error {
+            ureq::Error::StatusCode(code) => format!("OpenRouter request failed with HTTP status {code}"),
+            _ => "OpenRouter request failed; check network connectivity and endpoint settings".into(),
+        })?
+        .body_mut()
+        .read_json::<Value>()
+        .map_err(|_| "OpenRouter returned an invalid JSON response".to_string())?;
+    let content = response.pointer("/choices/0/message/content").and_then(Value::as_str)
+        .ok_or("OpenRouter response did not contain text at choices[0].message.content")?;
+    let plan: Value = serde_json::from_str(content.trim())
+        .map_err(|_| "model response was not the required JSON object; retry or choose another model".to_string())?;
+    let fields = ["summary", "affected_resources", "proposed_changes", "risk"];
+    let mut outputs = BTreeMap::new();
+    outputs.insert("task_id".into(), task_id);
+    outputs.insert("workspace_id".into(), Value::String(workspace_id.to_string()));
+    outputs.insert("plan_id".into(), Value::String(format!("plan-{}", std::process::id())));
+    for field in fields {
+        let value = plan.get(field).and_then(Value::as_str)
+            .ok_or_else(|| format!("model JSON is missing string field '{field}'"))?;
+        outputs.insert(field.into(), Value::String(value.trim().to_string()));
+    }
+    Ok(outputs)
 }
 
 fn parse_runtime_value(raw: &str, kind: &str) -> Result<Value, String> {

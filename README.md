@@ -10,7 +10,7 @@ When an agent acts across tools and domain boundaries, people need to understand
 
 CaaF builds on the established concept-design and synchronization line of work, including Eagon Meng and Daniel Jackson's [“What You See Is What It Does”](https://arxiv.org/abs/2508.14511). CaaF does not claim to originate concept design or synchronization-based composition.
 
-This repository explores a small Rust implementation with a JSON design model, static contract checks, event-plan previews, and an experimental demo harness. The CLI and browser both use the exported Rust library runtime; the browser calls it through WebAssembly. The harness uses only fixed, simulated handlers: it does not call an LLM or application code, write files, or persist state. CaaF does **not** inspect application source or prove that a running application follows the model; real application adapters are not implemented. The [MIT sync-engine](https://github.com/mit-sdg/sync-engine) is related work with a more complete TypeScript engine and design-to-implementation checks. CaaF's distinct user value is still a hypothesis to validate, not an established advantage.
+This repository explores a small Rust implementation with a JSON design model, static contract checks, event-plan previews, and an experimental demo harness. The CLI and browser both use the exported Rust library runtime; the browser calls it through WebAssembly. The harness defaults to fixed, simulated handlers. An optional native CLI adapter can use OpenRouter to draft `Agent.plan`; it does not call application code or write files. The browser/WASM harness remains fixture-only. CaaF does **not** inspect application source or prove that a running application follows the model; real application adapters are not implemented. The [MIT sync-engine](https://github.com/mit-sdg/sync-engine) is related work with a more complete TypeScript engine and design-to-implementation checks. CaaF's distinct user value is still a hypothesis to validate, not an established advantage.
 
 ## Try the model
 
@@ -25,7 +25,21 @@ cargo run -- plan examples/agent-workspace.json Agent.plan --event task_id=task-
 cargo run -- run examples/agent-workspace.json Task.submit --input instruction=prepare-release --input workspace_id=repo-1
 ```
 
-The `plan` commands preview declared handoffs. `run` sends the task through the demo harness: it prints the plan, pauses before `Workspace.apply`, and asks you to type `approve`. Any other response closes the valve. Even after approval, the fixed demo handler only simulates a change; it never writes to the workspace. No LLM or application code is called, and state is held in memory for that run only. The Commerce example remains as a smaller domain flow.
+The `plan` commands preview declared handoffs. `run` sends the task through the harness: it prints a plan, pauses before `Workspace.apply`, and asks you to type `approve`. Any other response closes the valve. Workspace changes are always simulated. By default, `Agent.plan` uses the checked-in fixture; opt in to a live plan draft with the native CLI setup below. State is held in memory for that run only. The Commerce example remains as a smaller domain flow.
+
+### Optional OpenRouter plan adapter (native CLI)
+
+The browser/WASM build does not receive API keys and continues to use fixture handlers. For a live `Agent.plan` draft in the native CLI, copy `.env.example` to `.env`, add your OpenRouter key, and set `CAAF_LLM_MODE=openrouter`. `.env` is ignored by Git; only the blank `.env.example` is tracked. `CAAF_LLM_MODEL` defaults to `openrouter/free` and can be changed to a model identifier supported by your account. The adapter sends only the task instruction and workspace identifier to the configured provider. The plan is untrusted proposal text; the approval prompt remains before the simulated `Workspace.apply` step.
+
+PowerShell setup from the repository root:
+
+```powershell
+Copy-Item .env.example .env
+notepad .env
+cargo run --locked -- run examples/agent-workspace.json Task.submit --input instruction=prepare-release --input workspace_id=repo-1
+```
+
+Edit `.env` locally to set `CAAF_LLM_MODE=openrouter` and your `OPENROUTER_API_KEY`. Never paste the key into chat, source files, or a committed file. Keep `CAAF_LLM_MODE=fixture` to use the deterministic offline demo.
 
 In the plumbing metaphor, synchronizations are pipes, the harness carries typed events and state through registered handlers, and the approval prompt is a valve for effects. This first valve is an interactive demo gate; durable, tamper-resistant approval is future work.
 
@@ -44,7 +58,7 @@ The core defines the model's semantics. Adapters connect those semantics to a pr
 
 ## Current state
 
-CaaF is an early prototype. The Rust CLI parses and validates a JSON design, previews a direct `when` / `then` handoff, routes changed Git paths to declared guidance, and delegates demo-flow orchestration to the exported Rust runtime library. The browser calls that same library through the generated WASM bridge. Both harnesses use simulated handlers and stop at an interactive approval boundary; they do not run arbitrary functions, call an agent, change files, or persist state. Real application adapters are not implemented.
+CaaF is an early prototype. The Rust CLI parses and validates a JSON design, previews a direct `when` / `then` handoff, routes changed Git paths to declared guidance, and delegates demo-flow orchestration to the exported Rust runtime library. The browser calls that same library through the generated WASM bridge. The native CLI can optionally call OpenRouter for `Agent.plan`; other handlers remain simulated, workspace writes are not performed, and state is not persisted. The browser remains fixture-only. Real application adapters are not implemented.
 
 Git integration is an optional adapter and is currently used for private project dogfooding. It is not the product's purpose or a requirement for using CaaF. The [product direction](PRODUCT_DIRECTION.md) and [architecture](ARCHITECTURE.md) describe the intended core and staged path.
 
