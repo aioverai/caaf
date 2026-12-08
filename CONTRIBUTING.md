@@ -40,4 +40,4 @@ The pull request workflow runs the model gate and the relevant build, example, p
 - Keep changes focused and explain the user-visible problem they solve.
 - Update examples and model-format documentation when semantics or the JSON design shape changes.
 - Include the output of relevant local checks in the pull request description.
-- Do not claim runtime execution, language adapters, or application-code binding until those capabilities exist.
+- Do not describe the bounded demo harness as a portable runtime or claim language adapters and application-code binding before they exist.

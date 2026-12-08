@@ -4,13 +4,13 @@
 
 When an agent acts across tools and domain boundaries, people need to understand what it plans to change, what data it will use, and where approval is required. CaaF describes that flow as connected concepts, typed function contracts, state transitions, and explicit effects, so the handoff can be inspected before an adapter executes it.
 
-**Concepts as a Function (CaaF)** is a language-neutral model for describing that behavior as **concepts, state, actions, function contracts, and `when` / `then` synchronizations**. The Rust prototype checks that the declared model is internally consistent and previews how an event maps into the next action, without invoking application code.
+**Concepts as a Function (CaaF)** is a language-neutral model for describing that behavior as **concepts, state, actions, function contracts, and `when` / `then` synchronizations**. The Rust prototype validates models, previews handoffs, and includes a bounded demo harness for exploring an agent task and its approval boundary.
 
 ## Background and scope
 
 CaaF builds on the established concept-design and synchronization line of work, including Eagon Meng and Daniel Jackson's [“What You See Is What It Does”](https://arxiv.org/abs/2508.14511). CaaF does not claim to originate concept design or synchronization-based composition.
 
-This repository explores a small Rust implementation with a JSON design model, static contract checks, and a read-only event-plan preview. It does **not** inspect application source or prove that a running application follows the model; language adapters and runtime execution are not implemented. The [MIT sync-engine](https://github.com/mit-sdg/sync-engine) is related work with a more complete TypeScript engine and design-to-implementation checks. CaaF's distinct user value is still a hypothesis to validate, not an established advantage.
+This repository explores a small Rust implementation with a JSON design model, static contract checks, event-plan previews, and an experimental demo harness. The harness uses only fixed, simulated handlers: it does not call an LLM or application code, write files, or persist state. CaaF does **not** inspect application source or prove that a running application follows the model; real application adapters and portable runtime semantics are not implemented. The [MIT sync-engine](https://github.com/mit-sdg/sync-engine) is related work with a more complete TypeScript engine and design-to-implementation checks. CaaF's distinct user value is still a hypothesis to validate, not an established advantage.
 
 ## Try the model
 
@@ -22,9 +22,12 @@ cargo run -- plan examples/commerce.json Order.submit --event amount=42 --event 
 cargo run -- check examples/agent-workspace.json
 cargo run -- plan examples/agent-workspace.json Task.submit --event task_id=task-42 --event instruction=prepare-release --event workspace_id=repo-1
 cargo run -- plan examples/agent-workspace.json Agent.plan --event task_id=task-42 --event workspace_id=repo-1 --event plan_id=plan-7 --event summary=release-plan --event affected_resources=CHANGELOG.md --event proposed_changes=update-changelog --event risk=low
+cargo run -- run examples/agent-workspace.json Task.submit --input instruction=prepare-release --input workspace_id=repo-1
 ```
 
-The first plan follows a task into an agent plan. The second previews how that proposal reaches `Workspace.apply` and its approval boundary. These are declared handoffs, not a running agent: no LLM is called, no workspace is changed, and no state is mutated. The Commerce example remains as a smaller domain flow.
+The `plan` commands preview declared handoffs. `run` sends the task through the demo harness: it prints the plan, pauses before `Workspace.apply`, and asks you to type `approve`. Any other response closes the valve. Even after approval, the fixed demo handler only simulates a change; it never writes to the workspace. No LLM or application code is called, and state is held in memory for that run only. The Commerce example remains as a smaller domain flow.
+
+In the plumbing metaphor, synchronizations are pipes, the harness carries typed events and state through registered handlers, and the approval prompt is a valve for effects. This first valve is an interactive demo gate; durable, tamper-resistant approval is future work.
 
 The [browser explorer](#local-model-explorer) renders concepts, contracts, and connections from that same model. Change the design, and its model-derived views update without hand-coding a separate screen for each domain.
 
@@ -41,7 +44,7 @@ The core defines the model's semantics. Adapters connect those semantics to a pr
 
 ## Current state
 
-CaaF is an early prototype. The Rust CLI parses and validates a JSON design, previews a declared event's direct `when` / `then` calls, and can route changed Git paths to guidance declared in the design. The preview does not invoke function implementations or change state. CaaF does **not** yet execute domain action flows, persist concept state, bind function contracts to arbitrary application code, or provide language adapters.
+CaaF is an early prototype. The Rust CLI parses and validates a JSON design, previews a direct `when` / `then` handoff, and can route changed Git paths to guidance declared in the design. An experimental `run` harness can traverse a composed flow using a small fixed set of simulated handlers and stop at an interactive approval boundary. It does not run arbitrary functions, call an agent, change files, or persist state. Portable runtime semantics, application bindings, and language adapters are not implemented.
 
 Git integration is an optional adapter and is currently used for private project dogfooding. It is not the product's purpose or a requirement for using CaaF. The [product direction](PRODUCT_DIRECTION.md) and [architecture](ARCHITECTURE.md) describe the intended core and staged path.
 
@@ -80,7 +83,7 @@ action = observable inputs/outputs + state transitions + function contract
 synchronization = when source action emits an event, then invoke target action with explicit mapping
 ```
 
-Concept coordination is expressed with `when` / `then` synchronizations and explicit state transitions. Imperative control flow belongs inside an implementation function, not in the domain model. The current JSON format supports a small primitive type vocabulary (`string`, `number`, `boolean`); conditional guards and runtime execution are not implemented yet.
+Concept coordination is expressed with `when` / `then` synchronizations and explicit state transitions. Imperative control flow belongs inside an implementation function, not in the domain model. The current JSON format supports a small primitive type vocabulary (`string`, `number`, `boolean`); conditional guards and portable runtime execution are not implemented yet. The `run` command is limited to the fixed agent-workspace demo handlers.
 
 See [`examples/caaf-self.json`](examples/caaf-self.json) for the current design format in use.
 

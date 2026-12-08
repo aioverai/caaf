@@ -38,7 +38,7 @@ The first useful result is a validated, inspectable model and a trace showing ho
 
 ## Current state
 
-The current Rust prototype parses and validates a JSON design, previews direct `when` / `then` calls for a supplied event, and can route changed Git paths to declared review guidance. A static browser explorer reads the same JSON model and visualizes its concepts, actions, state transitions, and synchronizations. The preview and explorer do not invoke functions or mutate state. The engine does not yet execute domain action flows, persist concept state, bind declared function contracts to arbitrary project code, or provide language adapters. This prototype is a starting point for the model and engine; it is not the product endpoint.
+The current Rust prototype parses and validates a JSON design, previews direct `when` / `then` calls for a supplied event, and can route changed Git paths to declared review guidance. A static browser explorer reads the same JSON model and visualizes its concepts, actions, state transitions, and synchronizations. An experimental CLI harness traverses one agent-workspace example with fixed simulated handlers and an interactive approval prompt. It does not call an LLM or application code, write files, or persist concept state. Portable runtime semantics, real application bindings, and language adapters remain unimplemented. This prototype is a starting point for the model and engine; it is not the product endpoint.
 
 The existing Git path gate can remain as a small internal dogfooding adapter while the core moves toward model validation and deterministic behavior traces.
 

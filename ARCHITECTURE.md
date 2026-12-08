@@ -43,7 +43,7 @@ Adapter transport is not frozen. Keep boundaries narrow and prove what crosses t
 
 ## Current prototype
 
-The Rust CLI parses and validates the design model, previews a source event's direct `when` / `then` calls, and offers a Git path gate for dogfooding. A static, read-only browser explorer renders the same JSON model for inspection. The plan preview and explorer do not invoke application functions or change state. The engine does not yet execute domain actions, persist state, or provide language bindings.
+The Rust CLI parses and validates the design model, previews a source event's direct `when` / `then` calls, offers a Git path gate for dogfooding, and has an experimental `run` harness. That harness traverses the agent-workspace example with a fixed set of simulated handlers, keeps concept state in memory for one run, and pauses at the declared approval boundary. It does not invoke application functions, call an LLM, write files, or persist state. A static, read-only browser explorer renders the same JSON model for inspection. Portable runtime semantics, real application bindings, persistence, and language bindings remain future work.
 
 ## Dogfooding
 

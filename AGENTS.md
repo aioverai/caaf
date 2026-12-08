@@ -9,8 +9,8 @@ Before changing the project, read `README.md`, `PRODUCT_DIRECTION.md`, `ARCHITEC
 - Keep concepts meaningful and few. Fields remain data, actions remain behavior, and implementation details do not become concepts without a distinct responsibility or invariant.
 - Express domain coordination through declared `when` / `then` synchronizations. Ordinary implementation code may use normal control flow internally.
 - Keep effects and approval boundaries explicit. A `write` function must require approval under the current schema.
-- Be precise about current capabilities: `check` validates a model; `plan` previews a direct declared handoff. Neither invokes application functions, executes an agent, changes a workspace, nor persists concept state.
-- Do not add runtime, LLM, or application-binding claims to documentation until those capabilities exist and their semantics are specified.
+- Be precise about current capabilities: `check` validates a model; `plan` previews a direct declared handoff; `run` traverses only the fixed simulated demo handlers and asks for terminal approval before its simulated write step. It does not call an LLM or application code, modify a workspace, or persist state.
+- Do not describe the demo harness as a portable runtime or claim real LLM/application bindings. Update these limits when capabilities change.
 
 ## When changing the model
 

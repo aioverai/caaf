@@ -1,5 +1,6 @@
 use serde::Deserialize;
-use std::{collections::{BTreeMap, BTreeSet}, env, fs, process, process::Command};
+use serde_json::{json, Value};
+use std::{collections::{BTreeMap, BTreeSet, VecDeque}, env, fs, io::{self, Write}, process, process::Command};
 
 type Fields = BTreeMap<String, String>;
 
@@ -107,8 +108,9 @@ fn main() {
         [command, path] if command == "check" => check_command(path),
         [command, path, flag, base] if command == "gate" && flag == "--base" => gate_command(path, base),
         [command, path, endpoint, rest @ ..] if command == "plan" => plan_command(path, endpoint, rest),
+        [command, path, endpoint, rest @ ..] if command == "run" => run_command(path, endpoint, rest),
         _ => {
-            eprintln!("usage:\n  caaf check <design.json>\n  caaf gate <design.json> --base <git-ref>\n  caaf plan <design.json> <Concept.action> [--event key=value ...]");
+            eprintln!("usage:\n  caaf check <design.json>\n  caaf gate <design.json> --base <git-ref>\n  caaf plan <design.json> <Concept.action> [--event key=value ...]\n  caaf run <design.json> <Concept.action> --input key=value ...");
             process::exit(2);
         }
     }
@@ -280,6 +282,197 @@ fn plan_command(path: &str, endpoint: &str, args: &[String]) {
         println!("  no matching synchronizations");
     }
     println!("NOTE  plan only; function implementations are not invoked and state is not changed");
+}
+
+fn run_command(path: &str, endpoint: &str, args: &[String]) {
+    let design = read_design(path);
+    let errors = lint(&design);
+    if !errors.is_empty() {
+        for error in errors { println!("ERROR {error}"); }
+        process::exit(1);
+    }
+    if design.id != "agent-workspace-change" {
+        eprintln!("run currently supports only the agent-workspace-change demo model");
+        process::exit(1);
+    }
+    let Some((concept, action)) = endpoint.split_once('.') else {
+        eprintln!("invalid action '{endpoint}'; expected Concept.action");
+        process::exit(2);
+    };
+    let actions = action_index(&design);
+    let start_key = (concept.to_string(), action.to_string());
+    let Some(start) = actions.get(&start_key) else {
+        eprintln!("unknown action '{endpoint}'");
+        process::exit(1);
+    };
+
+    let mut inputs = BTreeMap::new();
+    let mut index = 0;
+    while index < args.len() {
+        if args[index] != "--input" || index + 1 >= args.len() {
+            eprintln!("invalid run arguments; use --input key=value");
+            process::exit(2);
+        }
+        let Some((name, raw_value)) = args[index + 1].split_once('=') else {
+            eprintln!("invalid input '{}'; expected key=value", args[index + 1]);
+            process::exit(2);
+        };
+        if inputs.contains_key(name) {
+            eprintln!("duplicate input '{name}'");
+            process::exit(2);
+        }
+        let Some(kind) = start.inputs.get(name) else {
+            eprintln!("action '{endpoint}' has no input '{name}'");
+            process::exit(1);
+        };
+        match parse_runtime_value(raw_value, kind) {
+            Ok(value) => { inputs.insert(name.to_string(), value); }
+            Err(error) => { eprintln!("{error}"); process::exit(1); }
+        }
+        index += 2;
+    }
+    if inputs.len() != start.inputs.len() {
+        let missing: Vec<_> = start.inputs.keys().filter(|name| !inputs.contains_key(*name)).cloned().collect();
+        eprintln!("action '{endpoint}' is missing input(s): {}", missing.join(", "));
+        process::exit(1);
+    }
+
+    println!("HARNESS {} — demo handlers only", design.id);
+    println!("No LLM or application code is connected. Workspace writes are simulated.");
+    let mut states = initial_states(&design);
+    let mut queue = VecDeque::from([(concept.to_string(), action.to_string(), inputs, String::from("entry"))]);
+    let mut step = 0usize;
+    while let Some((current_concept, current_action, action_inputs, cause)) = queue.pop_front() {
+        step += 1;
+        if step > 32 {
+            eprintln!("STOP  harness step limit reached (32); possible synchronization cycle");
+            process::exit(1);
+        }
+        let key = (current_concept.clone(), current_action.clone());
+        let Some(action_ref) = actions.get(&key) else {
+            eprintln!("STOP  unknown target action '{}.{}'", current_concept, current_action);
+            process::exit(1);
+        };
+        if let Err(error) = validate_runtime_values(&format!("{}.{} input", current_concept, current_action), &action_ref.inputs, &action_inputs) {
+            eprintln!("STOP  {error}");
+            process::exit(1);
+        }
+        for transition in target_transitions(&design, &current_concept, &current_action) {
+            let state_key = (current_concept.clone(), transition.state.clone());
+            let current = states.get(&state_key).map(String::as_str).unwrap_or("");
+            if current != transition.from {
+                eprintln!("STOP  {}.{} requires {}={}, current state is '{}'", current_concept, current_action, transition.state, transition.from, current);
+                process::exit(1);
+            }
+        }
+
+        if action_ref.requires_approval {
+            println!("\nVALVE CLOSED — approval required before {}.{}", current_concept, current_action);
+            println!("Effect: {}", action_ref.effect);
+            for field in ["summary", "affected_resources", "risk", "proposed_changes"] {
+                if let Some(value) = action_inputs.get(field) { println!("{field}: {}", display_runtime_value(value)); }
+            }
+            println!("Mapped inputs: {}", serde_json::to_string(&action_inputs).unwrap_or_default());
+            print!("Type 'approve' to open the valve for this demo step; anything else denies: ");
+            if io::stdout().flush().is_err() {
+                eprintln!("\nSTOP  could not display approval prompt");
+                process::exit(1);
+            }
+            let mut decision = String::new();
+            if io::stdin().read_line(&mut decision).is_err() || !decision.trim().eq_ignore_ascii_case("approve") {
+                println!("\nDENIED — effect handler was not invoked; flow stopped");
+                process::exit(1);
+            }
+            println!("APPROVED — opening valve for this action only");
+        }
+
+        println!("\nSTEP {step} — {current_concept}.{current_action} (via {cause}) using {} ({})", action_ref.uses, action_ref.effect);
+        let outputs = match demo_handler(&action_ref.uses, &action_inputs) {
+            Ok(outputs) => outputs,
+            Err(error) => { eprintln!("STOP  {error}"); process::exit(1); }
+        };
+        if let Err(error) = validate_runtime_values(&format!("{}.{} output", current_concept, current_action), &action_ref.outputs, &outputs) {
+            eprintln!("STOP  demo handler violated contract: {error}");
+            process::exit(1);
+        }
+        for transition in target_transitions(&design, &current_concept, &current_action) {
+            states.insert((current_concept.clone(), transition.state.clone()), transition.to.clone());
+            println!("STATE  {}.{} {}: {} → {}", current_concept, current_action, transition.state, transition.from, transition.to);
+        }
+        println!("EVENT  {}.{} {}", current_concept, current_action, serde_json::to_string(&outputs).unwrap_or_default());
+
+        for sync in &design.synchronizations {
+            if sync.when.concept != current_concept || sync.when.action != current_action { continue; }
+            if let Some(pattern) = &sync.when.path {
+                let Some(event_path) = outputs.get("path").and_then(Value::as_str) else { continue; };
+                if !glob_matches(pattern, event_path) { continue; }
+            }
+            let mapped = sync.then.with.iter().filter_map(|(field, expression)| {
+                expression.strip_prefix("$event.").and_then(|source_field| outputs.get(source_field))
+                    .map(|value| (field.clone(), value.clone()))
+            }).collect();
+            println!("PIPE   {} → {}.{}", sync.id, sync.then.concept, sync.then.action);
+            queue.push_back((sync.then.concept.clone(), sync.then.action.clone(), mapped, sync.id.clone()));
+        }
+    }
+    println!("\nHARNESS COMPLETE — in-memory demo only; no files or external services changed");
+}
+
+fn parse_runtime_value(raw: &str, kind: &str) -> Result<Value, String> {
+    match kind {
+        "string" => Ok(Value::String(raw.to_string())),
+        "number" => serde_json::from_str::<Value>(raw).ok().filter(Value::is_number)
+            .ok_or_else(|| format!("input must be a JSON number, got '{raw}'")),
+        "boolean" => serde_json::from_str::<Value>(raw).ok().filter(Value::is_boolean)
+            .ok_or_else(|| format!("input must be true or false, got '{raw}'")),
+        _ => Err(format!("unsupported runtime type '{kind}'")),
+    }
+}
+
+fn validate_runtime_values(label: &str, contract: &Fields, values: &BTreeMap<String, Value>) -> Result<(), String> {
+    for (name, kind) in contract {
+        let Some(value) = values.get(name) else { return Err(format!("{label} is missing '{name}'")); };
+        let matches = match kind.as_str() {
+            "string" => value.is_string(), "number" => value.is_number(), "boolean" => value.is_boolean(), _ => false,
+        };
+        if !matches { return Err(format!("{label} '{name}' must be {kind}")); }
+    }
+    if let Some(extra) = values.keys().find(|name| !contract.contains_key(*name)) {
+        return Err(format!("{label} contains undeclared field '{extra}'"));
+    }
+    Ok(())
+}
+
+fn initial_states(design: &Design) -> BTreeMap<(String, String), String> {
+    let mut values = BTreeMap::new();
+    for concept in &design.concepts {
+        for (name, field) in &concept.state {
+            values.insert((concept.id.clone(), name.clone()), field.initial.clone());
+        }
+    }
+    values
+}
+
+fn demo_handler(function: &str, input: &BTreeMap<String, Value>) -> Result<BTreeMap<String, Value>, String> {
+    let text = |name: &str| input.get(name).and_then(Value::as_str).map(str::to_string)
+        .ok_or_else(|| format!("demo handler '{function}' needs string input '{name}'"));
+    let output = match function {
+        "task.submit" => json!({"task_id":"task-demo-001", "instruction":text("instruction")?, "workspace_id":text("workspace_id")?}),
+        "agent.plan" => json!({"task_id":text("task_id")?, "workspace_id":text("workspace_id")?, "plan_id":"plan-demo-001", "summary":format!("Plan for: {}", text("instruction")?), "affected_resources":"README.md", "proposed_changes":"Demonstration change: review README.md.", "risk":"low (simulated demo)"}),
+        "workspace.apply" => {
+            println!("DEMO ADAPTER — simulating a workspace change; no file will be written");
+            json!({"task_id":text("task_id")?, "workspace_id":text("workspace_id")?, "change_id":"change-demo-001"})
+        }
+        "agent.verify" => json!({"task_id":text("task_id")?, "verification_result":"passed (simulated demo)"}),
+        "task.complete" => json!({"status":"complete (simulated demo)"}),
+        _ => return Err(format!("no handler is registered for function '{function}'; demo harness fails closed")),
+    };
+    output.as_object().map(|object| object.iter().map(|(key, value)| (key.clone(), value.clone())).collect())
+        .ok_or_else(|| format!("demo handler '{function}' returned a non-object"))
+}
+
+fn display_runtime_value(value: &Value) -> String {
+    value.as_str().map(str::to_string).unwrap_or_else(|| value.to_string())
 }
 
 fn value_matches_type(value: &str, kind: &str) -> bool {
