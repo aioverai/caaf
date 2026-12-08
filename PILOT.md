@@ -15,8 +15,9 @@ Ask a developer who has not helped build CaaF. Give them the repository and let 
 1. **Understand (2 min):** In your own words, what happens when `Task.submit` occurs? What does the agent do next?
 2. **Trace the proposal (3 min):** Run `cargo run --locked -- check examples/agent-workspace.json` and `cargo run --locked -- plan examples/agent-workspace.json Task.submit --event task_id=task-42 --event instruction=prepare-release --event workspace_id=repo-1`. Point out the mapped inputs to `Agent.plan`.
 3. **Try the harness (4 min):** Run `cargo run --locked -- run examples/agent-workspace.json Task.submit --input instruction=prepare-release --input workspace_id=repo-1`. Inspect the summary, affected resources, and risk at the approval prompt. Try denying once; then rerun and type `approve`. Does the output make clear that the write is simulated and no files change?
-4. **Change one contract (4 min):** In a temporary copy of `agent-workspace.json`, change the `proposed_changes` mapping to `$event.missing_change`. Run `check` and note whether the error explains the contract mismatch.
-5. **Value (2 min):** Would this help in a project you work on? What would you expect CaaF to catch next, and what part was confusing or unnecessary?
+4. **Try localhost (2 min):** Open `http://127.0.0.1:4173/web/`, load **Agent workspace change**, and run the browser demo. Are the proposal and approval choices easy to understand?
+5. **Change one contract (2 min):** In a temporary copy of `agent-workspace.json`, change the `proposed_changes` mapping to `$event.missing_change`. Run `check` and note whether the error explains the contract mismatch.
+6. **Value (2 min):** Would this help in a project you work on? What would you expect CaaF to catch next, and what part was confusing or unnecessary?
 
 ## Message to invite a participant
 

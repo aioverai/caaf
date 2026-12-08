@@ -157,6 +157,21 @@ h1 { margin: 6px 0 4px; font: 700 26px Manrope, sans-serif; letter-spacing: -.7p
 .preview-result .mapped-value { color: #34463e; font: 10px 'DM Mono', monospace; }
 .preview-boundary { color: #9a661d; background: #fcf1dc; border-radius: 5px; padding: 4px 6px; font: 9px 'DM Mono', monospace; }
 .preview-source { color: #46866f; font: 9px 'DM Mono', monospace; }
+.runtime-entry-label { display: block; margin-bottom: 5px; color: #718078; font: 9px 'DM Mono', monospace; }
+.runtime-entry { min-height: 34px; margin-bottom: 12px; border: 1px solid #dce5dd; border-radius: 6px; padding: 6px 9px; background: white; color: #34463e; font-size: 11px; }
+.runtime-trace { display: grid; gap: 7px; margin-top: 14px; }
+.runtime-line { display: grid; grid-template-columns: minmax(68px, auto) 1fr; align-items: start; gap: 9px; padding: 8px 10px; border-left: 2px solid #b8d5c7; background: rgba(255,255,255,.76); color: #5e7066; font-size: 10px; line-height: 1.45; }
+.runtime-line strong { color: #347d68; font: 600 9px 'DM Mono', monospace; }
+.runtime-line.stopped { border-left-color: #c28438; }
+.runtime-line.stopped strong { color: #9a661d; }
+.runtime-line.approved strong { color: #14836f; }
+.runtime-gate { margin-top: 8px; padding: 13px; border: 1px solid #efd7a9; border-left: 3px solid #c28438; border-radius: 8px; background: #fffaf0; }
+.runtime-gate h4 { margin: 5px 0 9px; color: #614519; font: 700 12px Manrope, sans-serif; }
+.runtime-gate-field { display: grid; grid-template-columns: 125px 1fr; gap: 8px; padding: 4px 0; color: #685b46; font-size: 10px; }
+.runtime-gate-field strong { color: #9a661d; font: 600 9px 'DM Mono', monospace; }
+.runtime-payload { margin: 8px 0; padding: 8px; overflow-wrap: anywhere; white-space: pre-wrap; border-radius: 5px; background: #f6eedf; color: #5d503a; font: 9px 'DM Mono', monospace; }
+.runtime-disclaimer { margin: 7px 0 10px; color: #8c724d; font-size: 10px; line-height: 1.45; }
+.runtime-actions { display: flex; flex-wrap: wrap; gap: 7px; }
 footer { padding: 17px 2px 0; color: #99a29c; font-size: 9px; }
 footer a { margin-left: 6px; color: #71877b; text-decoration: none; }
 footer a:hover { color: var(--green); text-decoration: underline; }

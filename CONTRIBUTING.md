@@ -23,9 +23,10 @@ cargo run --locked -- check examples/caaf-self.json
 cargo run --locked -- check examples/commerce.json
 cargo run --locked -- plan examples/commerce.json Order.submit --event amount=42 --event order_id=ord-001
 node --check web/app.js
+node --check web/demo-handlers.js
 ```
 
-The Node.js command is optional when your change does not touch `web/`. The `plan` command is a preview; it does not execute the payment function.
+The Node.js commands are optional when your change does not touch `web/`. The `plan` command is a preview; it does not execute the payment function. The browser runtime panel uses a separate fixed handler registry for its simulated demo; it is not connected to the Rust CLI harness.
 
 If your checkout has the target branch locally, also check that changed paths have a CaaF dogfood route:
 

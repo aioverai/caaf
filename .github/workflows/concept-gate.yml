@@ -26,7 +26,7 @@ jobs:
         run: cargo run --locked -- check examples/commerce.json
       - name: Preview the commerce event flow
         run: cargo run --locked -- plan examples/commerce.json Order.submit --event amount=42 --event order_id=ord-001
-      - name: Check the browser explorer syntax
-        run: node --check web/app.js
+      - name: Check the browser explorer and demo handler syntax
+        run: node --check web/app.js && node --check web/demo-handlers.js
       - name: Route changed paths through concept contracts
         run: cargo run --locked -- gate examples/caaf-self.json --base "origin/${{ github.event.pull_request.base.ref }}"

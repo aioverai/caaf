@@ -6,6 +6,7 @@
     <meta name="theme-color" content="#f5f6f3" />
     <title>CaaF — Model Explorer</title>
     <link rel="stylesheet" href="styles.css" />
+    <script src="demo-handlers.js" defer></script>
     <script src="app.js" defer></script>
   </head>
   <body>
@@ -98,6 +99,16 @@
             <div class="detail-block transitions-block"><h3>State transitions</h3><div id="selected-transitions" class="transition-list"></div></div>
           </div>
           <div class="sync-details"><h3>Connections</h3><div id="selected-syncs" class="sync-list"></div></div>
+          <section id="runtime-demo" class="composition-preview runtime-demo" hidden>
+            <div class="preview-heading"><div><div class="eyebrow">LOCAL HARNESS · SIMULATED</div><h3>Run the composed flow</h3><p>Follow the model through demo handlers. Inspect the proposed effect before opening its approval valve.</p></div><span class="preview-readonly">No LLM · no files changed</span></div>
+            <form id="runtime-form">
+              <label class="runtime-entry-label" for="runtime-entry">Start action</label>
+              <select id="runtime-entry" class="runtime-entry"></select>
+              <div id="runtime-input-fields" class="preview-fields"></div>
+              <button class="button button-primary" type="submit">Start local demo</button>
+            </form>
+            <div id="runtime-trace" class="runtime-trace" aria-live="polite"><span class="no-fields">The harness is idle.</span></div>
+          </section>
           <section class="composition-preview">
             <div class="preview-heading"><div><div class="eyebrow">MODEL-DRIVEN · PREVIEW ONLY</div><h3>Review the next action</h3><p>Inspect the mapped context, affected resources, declared effect, and approval boundary before an adapter acts.</p></div><span class="preview-readonly">No functions run · no state changes</span></div>
             <form id="preview-form"><div id="preview-fields" class="preview-fields"></div><button class="button button-primary" type="submit">Preview event flow</button></form>
