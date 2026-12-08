@@ -132,6 +132,9 @@ impl Session {
             let name = transition.get("state").and_then(Value::as_str).unwrap_or_default();
             let from = transition.get("from").and_then(Value::as_str).unwrap_or_default();
             let to = transition.get("to").and_then(Value::as_str).unwrap_or_default();
+            let concept = self.design.get("concepts").and_then(Value::as_array).and_then(|concepts| concepts.iter().find(|concept| concept.get("id").and_then(Value::as_str) == Some(invocation.concept.as_str()))).ok_or_else(|| format!("unknown concept '{}'", invocation.concept))?;
+            let state_values = concept.get("state").and_then(|state| state.get(name)).and_then(|field| field.get("values")).and_then(Value::as_array).ok_or_else(|| format!("unknown state '{}.{}'", invocation.concept, name))?;
+            if !state_values.iter().any(|value| value.as_str() == Some(to)) { return Err(format!("'{}' is not a value of state '{}.{}'", to, invocation.concept, name)); }
             self.state.insert(format!("{}.{}", invocation.concept, name), to.into());
             transitions_out.push(StateChange { concept: invocation.concept.clone(), state: name.into(), from: from.into(), to: to.into() });
         }

@@ -25,7 +25,13 @@ cargo run --locked -- plan examples/commerce.json Order.submit --event amount=42
 node --check web/app.js
 ```
 
-The Node.js command is optional when your change does not touch `web/`. The `plan` command is a preview; it does not execute the payment function. The CLI and browser demo read the same `examples/agent-workspace.demo.json` fixture, using independent interpreters. The fixture is not a portable runtime protocol.
+When changing the shared runtime or browser binding, also build the WASM bridge from PowerShell:
+
+```powershell
+.\scripts\build-wasm.ps1
+```
+
+The Node.js check is optional when your change does not touch `web/`. The `plan` command is a preview; it does not execute the payment function. The browser and CLI read the same `examples/agent-workspace.demo.json` fixture, and flow orchestration belongs in the shared Rust runtime.
 
 If your checkout has the target branch locally, also check that changed paths have a CaaF dogfood route:
 

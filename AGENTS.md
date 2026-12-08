@@ -9,7 +9,8 @@ Before changing the project, read `README.md`, `PRODUCT_DIRECTION.md`, `ARCHITEC
 - Keep concepts meaningful and few. Fields remain data, actions remain behavior, and implementation details do not become concepts without a distinct responsibility or invariant.
 - Express domain coordination through declared `when` / `then` synchronizations. Ordinary implementation code may use normal control flow internally.
 - Keep effects and approval boundaries explicit. A `write` function must require approval under the current schema.
-- Be precise about current capabilities: `check` validates a model; `plan` previews a direct declared handoff; CLI `run` and the browser panel traverse only fixture-defined simulated demo handlers and ask for approval before the simulated write step. They do not call an LLM or application code, modify a workspace, or persist state. They share fixture data, not a runtime protocol.
+- Be precise about current capabilities: `check` validates a model; `plan` previews a direct declared handoff; CLI `run` and the browser panel use the shared Rust runtime with fixture-defined simulated handlers and ask for approval before the simulated write step. They do not call an LLM or application code, modify a workspace, or persist state.
+- Keep runtime orchestration in `src/runtime.rs`. Browser presentation may render its signals and provide handler results or user approval, but must not independently dispatch synchronizations or apply model state transitions. Build the WASM bridge with `./scripts/build-wasm.ps1` after runtime or bridge changes.
 - Do not describe the demo harness as a portable runtime or claim real LLM/application bindings. Update these limits when capabilities change.
 
 ## When changing the model

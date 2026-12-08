@@ -1,6 +1,6 @@
-# CaaF runtime protocol v1 (draft)
+# CaaF runtime protocol v1
 
-This document defines the proposed boundary for a shared CaaF runtime. It is a design draft, not a claim that the current CLI and browser already use one engine.
+This document defines the shared CaaF runtime boundary. The CLI and browser call the Rust engine; browser calls pass through the generated WebAssembly bridge.
 
 ## Goal
 
@@ -62,7 +62,7 @@ Handler outputs are returned as JSON values and checked by the core before any s
 
 1. Extract orchestration and state handling from `src/main.rs` into the exported `src/runtime.rs` Rust library API. The initial API now returns structured invocation/approval signals and step results instead of printing or exiting.
 2. Keep terminal prompting and demo fixture I/O in the CLI adapter; let it drive the library API.
-3. Add a WebAssembly wrapper over that same library and replace the browser's `advanceRuntime` orchestration loop with calls to it.
+3. Add the WebAssembly wrapper over that same library and replace the browser's `advanceRuntime` orchestration loop with calls to it. **Complete:** the browser adapter consumes runtime signals and returns fixture-defined handler outputs and approval decisions.
 4. Define shared conformance vectors for dispatch, state transitions, mapping, approval, denial, and failure cases; use these before adding another language binding.
 
-The current JSON demo fixture is useful handler data, but it is not itself this runtime protocol. The CLI now uses the Rust core. The browser remains a separate interpreter until step 3 is complete.
+The current JSON demo fixture is useful handler data, but it is not itself this runtime protocol. The runtime core owns orchestration; the fixture remains an adapter-owned source of simulated handler outputs.

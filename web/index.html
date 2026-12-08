@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#f5f6f3" />
     <title>CaaF — Model Explorer</title>
     <link rel="stylesheet" href="styles.css" />
-    <script src="app.js" defer></script>
+    <script type="module" src="app.js"></script>
   </head>
   <body>
     <header class="topbar">
@@ -99,7 +99,7 @@
           </div>
           <div class="sync-details"><h3>Connections</h3><div id="selected-syncs" class="sync-list"></div></div>
           <section id="runtime-demo" class="composition-preview runtime-demo" hidden>
-            <div class="preview-heading"><div><div class="eyebrow">LOCAL HARNESS · SIMULATED</div><h3>Run the composed flow</h3><p>Follow the model through demo handlers. Inspect the proposed effect before opening its approval valve.</p></div><span class="preview-readonly">No LLM · no files changed</span></div>
+            <div class="preview-heading"><div><div class="eyebrow">SHARED RUST RUNTIME · WASM · SIMULATED</div><h3>Run the composed flow</h3><p>Follow the model through demo handlers. Inspect the proposed effect before opening its approval valve.</p></div><span class="preview-readonly">No LLM · no files changed</span></div>
             <form id="runtime-form">
               <label class="runtime-entry-label" for="runtime-entry">Start action</label>
               <select id="runtime-entry" class="runtime-entry"></select>

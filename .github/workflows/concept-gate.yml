@@ -20,13 +20,17 @@ jobs:
           node-version: 22
       - name: Check the Rust build
         run: cargo check --locked
+      - name: Check the shared WebAssembly runtime
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo build --locked --target wasm32-unknown-unknown --lib
       - name: Validate the CaaF model
         run: cargo run --locked -- check examples/caaf-self.json
       - name: Validate the commerce example
         run: cargo run --locked -- check examples/commerce.json
       - name: Preview the commerce event flow
         run: cargo run --locked -- plan examples/commerce.json Order.submit --event amount=42 --event order_id=ord-001
-      - name: Check the browser explorer and demo handler syntax
+      - name: Check the browser module syntax
         run: node --check web/app.js
       - name: Route changed paths through concept contracts
         run: cargo run --locked -- gate examples/caaf-self.json --base "origin/${{ github.event.pull_request.base.ref }}"

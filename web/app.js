@@ -1,3 +1,6 @@
+import initRuntime, { WasmSession } from './pkg/caaf.js';
+
+const runtimeReady = initRuntime();
 const byId = (id) => document.getElementById(id);
 const state = { design: null, demo: null, selectedConcept: null, selectedAction: null, toastTimer: null, runtimeEntry: null, runtimeRun: null };
 const SVG_NS = 'http://www.w3.org/2000/svg';
@@ -376,30 +379,6 @@ function collectRuntimeInputs(form, contract = {}) {
   return values;
 }
 
-function matchesRuntimeType(type, value) {
-  if (type === 'string') return typeof value === 'string';
-  if (type === 'number') return typeof value === 'number' && Number.isFinite(value);
-  if (type === 'boolean') return typeof value === 'boolean';
-  return false;
-}
-
-function matchesRuntimeContract(contract = {}, values = {}) {
-  const declared = Object.keys(contract).sort();
-  const supplied = Object.keys(values).sort();
-  return declared.length === supplied.length
-    && declared.every(name => supplied.includes(name) && matchesRuntimeType(contract[name], values[name]));
-}
-
-function initialRuntimeStates(design) {
-  const values = {};
-  for (const concept of design.concepts) {
-    for (const [name, field] of Object.entries(concept.state ?? {})) {
-      values[`${concept.id}.${name}`] = field.initial;
-    }
-  }
-  return values;
-}
-
 function appendRuntimeLine(run, label, detail, className = '') {
   const row = element('div', `runtime-line${className ? ` ${className}` : ''}`);
   row.append(element('strong', '', label), element('span', '', detail));
@@ -430,22 +409,17 @@ function renderRuntimeApproval(run, item, action, fn) {
   const deny = element('button', 'button button-secondary', 'Deny and stop');
   deny.type = 'button';
   deny.addEventListener('click', () => {
-    run.status = 'denied';
-    run.pending = null;
-    run.queue = [];
+    try { run.status = 'running'; run.session.decide(false); advanceRuntime(run); }
+    catch (error) { stopRuntime(run, error.message); }
     gate.remove();
-    appendRuntimeLine(run, 'DENIED', 'Effect handler was not invoked; flow stopped.', 'stopped');
   });
   const approve = element('button', 'button button-primary', 'Approve simulated step');
   approve.type = 'button';
   approve.addEventListener('click', () => {
     gate.remove();
     appendRuntimeLine(run, 'APPROVED', 'Opening the valve for this action only.', 'approved');
-    const pending = run.pending;
-    run.pending = null;
-    run.status = 'running';
-    run.queue.unshift({ ...pending, approved: true });
-    advanceRuntime(run);
+    try { run.status = 'running'; run.session.decide(true); advanceRuntime(run); }
+    catch (error) { stopRuntime(run, error.message); }
   });
   actions.append(deny, approve);
   gate.append(actions);
@@ -456,95 +430,63 @@ function renderRuntimeApproval(run, item, action, fn) {
 }
 
 function advanceRuntime(run) {
-  while (run.queue.length && run.status === 'running') {
-    const item = run.queue.shift();
-    if (!item.approved) run.steps += 1;
-    if (run.steps > 32) return stopRuntime(run, 'Step limit reached; possible synchronization cycle.');
-    const source = runtimeAction(`${item.concept}.${item.action}`);
-    const fn = run.design.functions.find(candidate => candidate.id === source?.action.uses);
-    const handler = fn ? demoHandlerFor(fn.id) : null;
-    if (!source || !fn || !isRecord(handler) || !isRecord(handler.outputs)) {
-      return stopRuntime(run, `No demo handler is registered for ${item.concept}.${item.action}.`);
-    }
-    if (!matchesRuntimeContract(source.action.inputs, item.inputs) || !matchesRuntimeContract(fn.inputs, item.inputs)) {
-      return stopRuntime(run, `Input contract mismatch at ${item.concept}.${item.action}.`);
-    }
-    for (const transition of source.action.transitions ?? []) {
-      const key = `${item.concept}.${transition.state}`;
-      if (run.states[key] !== transition.from) {
-        return stopRuntime(run, `${item.concept}.${item.action} requires ${key}=${transition.from}; current state is ${run.states[key]}.`);
-      }
-    }
-    if (fn.effect === 'write' && !fn.requires_approval) {
-      return stopRuntime(run, `${fn.id} is a write without a required approval; failing closed.`);
-    }
-    if (!['none', 'read', 'write'].includes(fn.effect)) {
-      return stopRuntime(run, `${fn.id} has an unsupported effect '${fn.effect}'.`);
-    }
-    if (fn.requires_approval && !item.approved) {
-      renderRuntimeApproval(run, item, source.action, fn);
-      return;
-    }
-
-    let outputs;
-    try { outputs = Object.fromEntries(Object.entries(handler.outputs).map(([name, value]) => [name, expandDemoValue(value, item.inputs)])); }
-    catch (error) { return stopRuntime(run, `Demo handler failed: ${error.message}`); }
-    if (!matchesRuntimeContract(source.action.outputs, outputs) || !matchesRuntimeContract(fn.outputs, outputs)) {
-      return stopRuntime(run, `Output contract mismatch from ${fn.id}.`);
-    }
-    appendRuntimeLine(run, `STEP ${run.steps}`, `${item.concept}.${item.action} via ${item.via} · ${fn.effect}`);
-    if (handler.notice) appendRuntimeLine(run, 'DEMO', handler.notice);
-    for (const transition of source.action.transitions ?? []) {
-      run.states[`${item.concept}.${transition.state}`] = transition.to;
-      appendRuntimeLine(run, 'STATE', `${item.concept}.${item.action} ${transition.state}: ${transition.from} → ${transition.to}`);
-    }
-    appendRuntimeLine(run, 'EVENT', `${item.concept}.${item.action} ${JSON.stringify(outputs)}`);
-
-    for (const sync of run.design.synchronizations) {
-      if (sync.when.concept !== item.concept || sync.when.action !== item.action) continue;
-      if (sync.when.path) return stopRuntime(run, 'The browser demo harness does not implement Git path selectors.');
-      const target = runtimeAction(`${sync.then.concept}.${sync.then.action}`);
-      if (!target) return stopRuntime(run, `Unknown target ${sync.then.concept}.${sync.then.action}.`);
-      const mapped = {};
-      for (const [targetName, expression] of Object.entries(sync.then.with ?? {})) {
-        const sourceName = typeof expression === 'string' ? expression.slice('$event.'.length) : '';
-        if (typeof expression !== 'string' || !expression.startsWith('$event.') || outputs[sourceName] === undefined) {
-          return stopRuntime(run, `Unresolved mapping '${targetName}' in ${sync.id}.`);
-        }
-        mapped[targetName] = outputs[sourceName];
-      }
-      if (!matchesRuntimeContract(target.action.inputs, mapped)) {
-        return stopRuntime(run, `Mapped input contract mismatch in ${sync.id}.`);
-      }
-      appendRuntimeLine(run, 'PIPE', `${sync.id} → ${sync.then.concept}.${sync.then.action}`);
-      run.queue.push({ concept: sync.then.concept, action: sync.then.action, inputs: mapped, via: sync.id });
-    }
+  if (run.status !== 'running') return;
+  let signal;
+  try { signal = JSON.parse(run.session.next_json()); }
+  catch (error) { return stopRuntime(run, error.message); }
+  if (signal.AwaitingApproval) {
+    const pending = signal.AwaitingApproval;
+    run.status = 'approval';
+    appendRuntimeLine(run, `STEP ${pending.step}`, `${pending.concept}.${pending.action} via ${pending.via} · ${pending.effect}`);
+    renderRuntimeApproval(run, pending, null, { effect: pending.effect });
+    return;
   }
-  if (run.status === 'running') {
+  if (signal.Invoke) {
+    const invocation = signal.Invoke;
+    appendRuntimeLine(run, `STEP ${invocation.step}`, `${invocation.concept}.${invocation.action} via ${invocation.via} · ${invocation.effect}`);
+    const handler = demoHandlerFor(invocation.function);
+    if (!isRecord(handler) || !isRecord(handler.outputs)) return stopRuntime(run, `No demo handler is registered for ${invocation.function}.`);
+    try {
+      const outputs = Object.fromEntries(Object.entries(handler.outputs).map(([name, value]) => [name, expandDemoValue(value, invocation.inputs)]));
+      const result = JSON.parse(run.session.complete_json(JSON.stringify(outputs)));
+      if (handler.notice) appendRuntimeLine(run, 'DEMO', handler.notice);
+      for (const transition of result.transitions) appendRuntimeLine(run, 'STATE', `${transition.concept}.${result.invocation.action} ${transition.state}: ${transition.from} → ${transition.to}`);
+      appendRuntimeLine(run, 'EVENT', `${result.invocation.concept}.${result.invocation.action} ${JSON.stringify(result.outputs)}`);
+      for (const syncId of result.handoffs) {
+        const sync = run.design.synchronizations.find(item => item.id === syncId);
+        if (sync) appendRuntimeLine(run, 'PIPE', `${sync.id} → ${sync.then.concept}.${sync.then.action}`);
+      }
+      advanceRuntime(run);
+    } catch (error) { stopRuntime(run, `Runtime step failed: ${error.message}`); }
+    return;
+  }
+  if (signal.Denied) {
+    run.status = 'denied';
+    appendRuntimeLine(run, 'DENIED', `Effect handler was not invoked for ${signal.Denied.concept}.${signal.Denied.action}; flow stopped.`, 'stopped');
+    return;
+  }
+  if (signal.Completed) {
     run.status = 'complete';
     appendRuntimeLine(run, 'COMPLETE', 'In-memory demo finished; no files or services changed.', 'approved');
+    return;
   }
+  stopRuntime(run, 'The shared runtime returned an unknown signal.');
 }
 
-function startRuntime(event) {
+async function startRuntime(event) {
   event.preventDefault();
   if (!state.design) return;
   const endpoint = byId('runtime-entry').value;
   const selected = runtimeAction(endpoint);
   if (!selected) return;
   const inputs = collectRuntimeInputs(event.currentTarget, selected.action.inputs);
-  if (!matchesRuntimeContract(selected.action.inputs, inputs)) {
-    announce('Enter valid values for every declared action input.');
-    return;
-  }
+  await runtimeReady;
   const trace = byId('runtime-trace');
   trace.replaceChildren();
   const run = {
     design: state.design,
     container: trace,
-    queue: [{ concept: selected.concept.id, action: selected.action.id, inputs, via: 'entry' }],
-    states: initialRuntimeStates(state.design),
-    steps: 0,
+    session: new WasmSession(JSON.stringify(state.design), selected.concept.id, selected.action.id, JSON.stringify(inputs)),
     status: 'running'
   };
   state.runtimeRun = run;
@@ -617,7 +559,12 @@ async function loadExample(name) {
     const response = await fetch(`/examples/${filenames[name]}`);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const design = await response.json();
-    const demo = name === 'agent-workspace' ? await (await fetch('/examples/agent-workspace.demo.json')).json() : null;
+    let demo = null;
+    if (name === 'agent-workspace') {
+      const demoResponse = await fetch('/examples/agent-workspace.demo.json');
+      if (!demoResponse.ok) throw new Error(`HTTP ${demoResponse.status} loading demo handler fixture`);
+      demo = await demoResponse.json();
+    }
     setModel(design, `examples/${filenames[name]}`, demo);
   } catch (error) {
     announce('Could not load the example. Start the local server from the repository root.');
