@@ -14,7 +14,7 @@ Ask a developer who has not helped build CaaF. Give them the repository and let 
 
 1. **Understand (3 min):** In your own words, what happens when `Task.submit` occurs? What does the agent do next?
 2. **Trace the proposal (4 min):** Run `cargo run -- check examples/agent-workspace.json` and `cargo run -- plan examples/agent-workspace.json Task.submit --event task_id=task-42 --event instruction=prepare-release --event workspace_id=repo-1`. Point out the mapped inputs to `Agent.plan`.
-3. **Find the human boundary (2 min):** Run `cargo run -- plan examples/agent-workspace.json Agent.plan --event task_id=task-42 --event workspace_id=repo-1 --event plan_id=plan-7 --event summary=release-plan --event proposed_changes=update-changelog --event risk=low`. Where must a person review before the workspace changes? Does this execute an agent or write files?
+3. **Find the human boundary (2 min):** Run `cargo run -- plan examples/agent-workspace.json Agent.plan --event task_id=task-42 --event workspace_id=repo-1 --event plan_id=plan-7 --event summary=release-plan --event affected_resources=CHANGELOG.md --event proposed_changes=update-changelog --event risk=low`. Where must a person review before the workspace changes? Does this execute an agent or write files?
 4. **Change one contract (4 min):** In a temporary copy of `agent-workspace.json`, change the `proposed_changes` mapping to `$event.missing_change`. Run `check` and note whether the error explains the contract mismatch.
 5. **Value (2 min):** Would this help in a project you work on? What would you expect CaaF to catch next, and what part was confusing or unnecessary?
 

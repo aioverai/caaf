@@ -21,7 +21,7 @@ cargo run -- check examples/commerce.json
 cargo run -- plan examples/commerce.json Order.submit --event amount=42 --event order_id=ord-001
 cargo run -- check examples/agent-workspace.json
 cargo run -- plan examples/agent-workspace.json Task.submit --event task_id=task-42 --event instruction=prepare-release --event workspace_id=repo-1
-cargo run -- plan examples/agent-workspace.json Agent.plan --event task_id=task-42 --event workspace_id=repo-1 --event plan_id=plan-7 --event summary=release-plan --event proposed_changes=update-changelog --event risk=low
+cargo run -- plan examples/agent-workspace.json Agent.plan --event task_id=task-42 --event workspace_id=repo-1 --event plan_id=plan-7 --event summary=release-plan --event affected_resources=CHANGELOG.md --event proposed_changes=update-changelog --event risk=low
 ```
 
 The first plan follows a task into an agent plan. The second previews how that proposal reaches `Workspace.apply` and its approval boundary. These are declared handoffs, not a running agent: no LLM is called, no workspace is changed, and no state is mutated. The Commerce example remains as a smaller domain flow.

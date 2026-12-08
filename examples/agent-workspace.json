@@ -11,12 +11,12 @@
     {
       "id": "agent.plan",
       "inputs": { "task_id": "string", "instruction": "string", "workspace_id": "string" },
-      "outputs": { "task_id": "string", "workspace_id": "string", "plan_id": "string", "summary": "string", "proposed_changes": "string", "risk": "string" },
+      "outputs": { "task_id": "string", "workspace_id": "string", "plan_id": "string", "summary": "string", "affected_resources": "string", "proposed_changes": "string", "risk": "string" },
       "effect": "read"
     },
     {
       "id": "workspace.apply",
-      "inputs": { "task_id": "string", "plan_id": "string", "workspace_id": "string", "proposed_changes": "string" },
+      "inputs": { "task_id": "string", "plan_id": "string", "workspace_id": "string", "summary": "string", "affected_resources": "string", "proposed_changes": "string", "risk": "string" },
       "outputs": { "task_id": "string", "workspace_id": "string", "change_id": "string" },
       "effect": "write",
       "requires_approval": true
@@ -64,7 +64,7 @@
         {
           "id": "plan",
           "inputs": { "task_id": "string", "instruction": "string", "workspace_id": "string" },
-          "outputs": { "task_id": "string", "workspace_id": "string", "plan_id": "string", "summary": "string", "proposed_changes": "string", "risk": "string" },
+          "outputs": { "task_id": "string", "workspace_id": "string", "plan_id": "string", "summary": "string", "affected_resources": "string", "proposed_changes": "string", "risk": "string" },
           "uses": "agent.plan"
         },
         {
@@ -81,7 +81,7 @@
       "actions": [
         {
           "id": "apply",
-          "inputs": { "task_id": "string", "plan_id": "string", "workspace_id": "string", "proposed_changes": "string" },
+          "inputs": { "task_id": "string", "plan_id": "string", "workspace_id": "string", "summary": "string", "affected_resources": "string", "proposed_changes": "string", "risk": "string" },
           "outputs": { "task_id": "string", "workspace_id": "string", "change_id": "string" },
           "uses": "workspace.apply"
         }
@@ -112,6 +112,9 @@
           "plan_id": "$event.plan_id",
           "task_id": "$event.task_id",
           "workspace_id": "$event.workspace_id",
+          "summary": "$event.summary",
+          "affected_resources": "$event.affected_resources",
+          "risk": "$event.risk",
           "proposed_changes": "$event.proposed_changes"
         }
       }
